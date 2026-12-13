@@ -165,12 +165,8 @@
     ensureEnhancements();
     if (!rosterEl) return;
 
-    const sessions = Array.isArray(state.sessions) ? state.sessions : [];
-    const primaryId = state.conversationId;
-    // Companion pets represent all OTHER concurrent sessions beyond the main pet
-    const companions = sessions.length > 1
-      ? sessions.filter(s => s.conversationId !== primaryId).slice(0, 4)
-      : [];
+    // `state.sessions` is already deduplicated in Rust to exclude `state.conversationId`
+    const companions = Array.isArray(state.sessions) ? state.sessions.slice(0, 4) : [];
 
     // Dynamically shrink pets so all N pets fit inside the original pet space
     const totalPets = Math.min(5, 1 + companions.length);

@@ -1883,9 +1883,21 @@ impl PetEngine {
             pool_skins
         };
 
+        let primary_conv_id = snap
+            .conversation_id
+            .clone()
+            .or_else(|| snap.session_entries.first().map(|e| e.0.clone()));
+
+        let mut seen_cids: HashSet<String> = HashSet::new();
+        if let Some(ref pid) = primary_conv_id {
+            seen_cids.insert(pid.clone());
+        }
+
         let session_slots: Vec<SessionPetSlot> = snap
             .session_entries
             .iter()
+            .filter(|(cid, _, _, _, _, _)| seen_cids.insert(cid.clone()))
+            .take(4)
             .map(|(cid, st, is_busy, is_error, is_focused, task_done)| {
                 let hash = cid
                     .bytes()
@@ -1916,7 +1928,7 @@ impl PetEngine {
             "availableSkins": self.assets.available_skins,
             "fallbackFrame": self.assets.fallback_frame,
             "side": self.layout_side,
-            "conversationId": snap.conversation_id,
+            "conversationId": primary_conv_id,
             "showBubble": self.config.show_bubble,
             "showPet": self.config.show_pet,
             "showQuotaRing": self.config.show_quota_ring,
