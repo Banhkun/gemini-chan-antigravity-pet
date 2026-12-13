@@ -80,6 +80,7 @@ body[data-pet-count="5"] #session-roster { right: 128px; }
   width: 132px;
   height: 152px;
   border: none;
+  outline: none;
   background: transparent;
   padding: 0;
   cursor: pointer;
@@ -94,6 +95,10 @@ body[data-pet-count="3"] .companion-pet { width: 106px; height: 124px; }
 body[data-pet-count="4"] .companion-pet { width: 88px; height: 106px; }
 body[data-pet-count="5"] .companion-pet { width: 76px; height: 94px; }
 
+.companion-pet:focus,
+.companion-pet:focus-visible {
+  outline: none;
+}
 .companion-pet:hover {
   transform: translateY(-4px) scale(1.06);
 }
@@ -119,8 +124,14 @@ body[data-pet-count="5"] .companion-stage { width: 72px; height: 72px; }
   width: 100%;
   height: 100%;
   object-fit: contain;
+  object-position: center bottom;
   opacity: 0;
   transition: opacity 0.14s ease;
+}
+.companion-stage video {
+  object-fit: cover;
+  transform: scale(1.22);
+  transform-origin: center bottom;
 }
 .companion-stage video.current,
 .companion-stage img.current {
