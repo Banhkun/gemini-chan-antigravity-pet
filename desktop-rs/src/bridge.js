@@ -181,10 +181,12 @@
       mainChar.title = `${title} (Gemini-chan) · Double-click to jump · Right-click for menu`;
     }
 
-    // Enrich CTX ring tooltip with offline Cost ($), Speed (tok/s), TTFT, Cache Hit/Drops, and 90d spend
+    // Enrich CTX ring tooltip + click report card with offline Cost ($), Speed (tok/s), TTFT, Cache Hit/Drops, and 90d spend
     const ctxRing = document.getElementById('context-ring');
-    const a = state.analytics?.primary;
+    const allAnalytics = Array.isArray(state.analytics?.sessions) ? state.analytics.sessions : [];
+    const a = (state.conversationId && allAnalytics.find(x => x.conversationId === state.conversationId)) || state.analytics?.primary;
     const r90 = state.analytics?.rolling90d;
+    const fmtTok = n => !Number.isFinite(n) ? '0' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
     if (ctxRing && a) {
       const parts = [];
       if (a.shortModel) parts.push(a.shortModel);
@@ -193,14 +195,44 @@
       if (Number.isFinite(a.avgTtftMs)) parts.push(`TTFT ${(a.avgTtftMs / 1000).toFixed(1)}s`);
       if (Number.isFinite(a.cacheHitPercent)) parts.push(`Cache ${a.cacheHitPercent}%` + (a.cacheDropCount ? ` (⚠ ${a.cacheDropCount} drops)` : ''));
       if (Number.isFinite(r90?.costUsd)) parts.push(`90d $${r90.costUsd.toFixed(2)}`);
-      ctxRing.title = parts.join(' · ');
+      ctxRing.title = parts.join(' | ');
+
+      const hud = document.getElementById('context-hud');
+      if (hud) {
+        let tel = document.getElementById('context-report-telemetry');
+        if (!tel) {
+          tel = document.createElement('div');
+          tel.id = 'context-report-telemetry';
+          tel.style.cssText = 'margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.22);font-size:10.5px;line-height:1.45;color:#cbd5e1;display:grid;gap:2px;';
+          hud.appendChild(tel);
+        }
+        const line1 = `In ${fmtTok(a.inputTokens)} | Cache ${fmtTok(a.cacheReadTokens)} | Out ${fmtTok(a.outputTokens)}` +
+          (a.thinkingTokens > 0 ? ` (Think ${fmtTok(a.thinkingTokens)})` : '');
+        const speedBits = [];
+        if (Number.isFinite(a.avgTps)) speedBits.push(`${a.avgTps} tok/s` + (a.robustPeakTps ? ` (peak ${a.robustPeakTps})` : ''));
+        if (Number.isFinite(a.avgTtftMs)) speedBits.push(`TTFT ${(a.avgTtftMs / 1000).toFixed(1)}s`);
+        if (a.cacheDropCount) speedBits.push(`⚠ ${a.cacheDropCount} cache drops`);
+        const costBits = [];
+        if (Number.isFinite(a.costUsd)) costBits.push(`Session $${a.costUsd.toFixed(2)}`);
+        if (Number.isFinite(r90?.costUsd)) costBits.push(`90d $${r90.costUsd.toFixed(2)} (${r90.requests || 0} req)`);
+        tel.textContent = '';
+        for (const text of [line1, speedBits.join(' | '), costBits.join(' | ')].filter(Boolean)) {
+          const row = document.createElement('div');
+          row.textContent = text;
+          tel.appendChild(row);
+        }
+      }
     }
 
-    // `state.sessions` is already deduplicated in Rust to exclude `state.conversationId`
-    const companions = Array.isArray(state.sessions) ? state.sessions.slice(0, 4) : [];
+    // `state.sessions` is already deduplicated in Rust to exclude `state.conversationId` (max 2 companions => 3 total chats)
+    const companions = Array.isArray(state.sessions) ? state.sessions.slice(0, 2) : [];
+    const analyticsById = new Map(
+      (Array.isArray(state.analytics?.sessions) ? state.analytics.sessions : [])
+        .map(item => [item.conversationId, item])
+    );
 
     // Dynamically shrink pets so all N pets fit inside the original pet space
-    const totalPets = Math.min(5, 1 + companions.length);
+    const totalPets = Math.min(3, 1 + companions.length);
     document.body.dataset.petCount = String(totalPets);
 
     const activeIds = new Set(companions.map(c => c.conversationId));
@@ -219,7 +251,7 @@
         const el = document.createElement('button');
         el.type = 'button';
         el.className = 'companion-pet';
-        el.title = `Session ${s.label} · Double-click to jump to session`;
+        el.title = `Session ${s.label} | Double-click to jump to session`;
         const stage = document.createElement('span');
         stage.className = 'companion-stage';
         const v0 = document.createElement('video');
@@ -234,7 +266,30 @@
         const pill = document.createElement('span');
         pill.className = 'companion-pill';
 
-        el.append(stage, pill);
+        const ctxBadge = document.createElement('span');
+        ctxBadge.className = 'companion-ctx-ring';
+        ctxBadge.hidden = true;
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 36 36');
+        const cTrack = document.createElementNS(svgNS, 'circle');
+        cTrack.setAttribute('class', 'c-track');
+        cTrack.setAttribute('cx', '18');
+        cTrack.setAttribute('cy', '18');
+        cTrack.setAttribute('r', '14');
+        const cProg = document.createElementNS(svgNS, 'circle');
+        cProg.setAttribute('class', 'c-prog');
+        cProg.setAttribute('cx', '18');
+        cProg.setAttribute('cy', '18');
+        cProg.setAttribute('r', '14');
+        cProg.setAttribute('pathLength', '100');
+        cProg.setAttribute('stroke-dasharray', '0 100');
+        svg.append(cTrack, cProg);
+        const cVal = document.createElement('span');
+        cVal.className = 'c-val';
+        ctxBadge.append(svg, cVal);
+
+        el.append(stage, pill, ctxBadge);
         el.addEventListener('click', () => {
           el.classList.add('is-bounce');
           setTimeout(() => el.classList.remove('is-bounce'), 220);
@@ -256,19 +311,46 @@
         });
 
         rosterEl.appendChild(el);
-        slot = { el, stage, v0, v1, img, pill, frontIdx: 0, currentMedia: null };
+        slot = { el, stage, v0, v1, img, pill, ctxBadge, cProg, cVal, frontIdx: 0, currentMedia: null };
         companionSlots.set(s.conversationId, slot);
       }
       const scale = Number.isFinite(s.visualScale) ? s.visualScale : 1;
       slot.stage.style.transform = scale !== 1 ? `scale(${scale})` : '';
       slot.stage.style.transformOrigin = 'center bottom';
       const statusText = s.taskDone ? 'Done' : s.isError ? 'Error' : s.state;
-      slot.el.title = `${s.label} (${s.petName || 'Pet'} · ${statusText}) · Double-click to jump`;
+      slot.el.title = `${s.label} (${s.petName || 'Pet'} | ${statusText}) | Double-click to jump`;
       slot.el.dataset.busy = String(Boolean(s.isBusy));
       slot.el.dataset.done = String(Boolean(s.taskDone));
       slot.el.dataset.error = String(Boolean(s.isError));
       slot.el.dataset.focused = String(Boolean(s.isFocused));
       slot.pill.textContent = s.taskDone ? '✓' : s.isError ? '!' : '';
+
+      const sa = analyticsById.get(s.conversationId);
+      const sctx = sa?.context;
+      if (state.showContext && sctx && sctx.usedTokens > 0) {
+        const pct = Number.isFinite(sctx.usedPct) ? sctx.usedPct : (sctx.usedPercent ?? 0);
+        const arc = Math.min(100, Math.max(3, pct));
+        slot.ctxBadge.hidden = false;
+        slot.ctxBadge.dataset.tone = sctx.tone || (pct > 70 ? 'high' : pct >= 40 ? 'warm' : 'cool');
+        slot.cProg.setAttribute('stroke-dasharray', `${arc.toFixed(1)} 100`);
+        slot.cVal.textContent = '';
+        const pctSpan = document.createElement('span');
+        pctSpan.textContent = `${Math.round(pct)}%`;
+        const sub = document.createElement('small');
+        sub.textContent = 'CTX';
+        slot.cVal.append(pctSpan, sub);
+        const tip = [
+          sa.shortModel || sctx.model,
+          `${fmtTok(sctx.usedTokens)} / ${fmtTok(sctx.contextLimit || sctx.limitTokens)} (${pct.toFixed(1)}%)`,
+          Number.isFinite(sa.costUsd) ? `$${sa.costUsd.toFixed(2)}` : '',
+          Number.isFinite(sa.avgTps) ? `${sa.avgTps} tok/s` : '',
+          Number.isFinite(sa.cacheHitPercent) ? `Cache ${sa.cacheHitPercent}%` : ''
+        ].filter(Boolean).join(' | ');
+        slot.ctxBadge.title = tip;
+      } else {
+        slot.ctxBadge.hidden = true;
+      }
+
       updateCompanionMedia(slot, s.action);
     }
 

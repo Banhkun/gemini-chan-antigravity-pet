@@ -173,6 +173,28 @@ function summarizeSession(entry) {
   const ctx = contextSnapshot(lastGen, 0, entry.db?.latestCheckpoint || null);
   const model = lastGen?.modelName || events.at(-1)?.model || '';
 
+  const limitTokens = ctx.maxTokens || ctx.reportedMaxTokens || 512_000;
+  const usedPct = ctx.usedPercent != null
+    ? ctx.usedPercent
+    : (limitTokens > 0 ? Number((ctx.usedTokens / limitTokens * 100).toFixed(1)) : 0);
+  const fourBuckets = buildFourBuckets(ctx);
+  const buckets = {
+    messages: { tokens: 0, pct: 0 },
+    replies: { tokens: 0, pct: 0 },
+    tools: { tokens: 0, pct: 0 },
+    system: { tokens: 0, pct: 0 }
+  };
+  for (const b of fourBuckets) {
+    if (buckets[b.key]) {
+      buckets[b.key] = {
+        tokens: b.tokens,
+        pct: ctx.usedTokens > 0 ? Number((b.tokens / ctx.usedTokens * 100).toFixed(1)) : 0
+      };
+    }
+  }
+  const tone = ctx.usedTokens > 300_000 || usedPct > 70 ? 'high'
+    : ctx.usedTokens >= 150_000 || usedPct >= 40 ? 'warm' : 'cool';
+
   return {
     conversationId: entry.id,
     model,
@@ -193,13 +215,20 @@ function summarizeSession(entry) {
     errorCount,
     cacheDropCount,
     context: {
+      available: ctx.usedTokens > 0,
       usedTokens: ctx.usedTokens,
-      limitTokens: ctx.maxTokens || ctx.reportedMaxTokens || 512_000,
-      usedPercent: ctx.usedPercent,
-      cacheHitRate: cacheHitPercent != null ? cacheHitPercent / 100 : null,
+      contextLimit: limitTokens,
+      limitTokens,
+      freeTokens: Math.max(0, limitTokens - ctx.usedTokens),
+      usedPct,
+      usedPercent: usedPct,
+      tone,
+      cacheHitRate: cacheHitPercent ?? 0,
       source: ctx.source,
       model: shortModelName(model),
-      categories: buildFourBuckets(ctx),
+      modelLabel: model || shortModelName(model),
+      buckets,
+      categories: fourBuckets,
       rawCategories: ctx.categories
     }
   };
@@ -249,7 +278,7 @@ function scanAllRecentConversations(now) {
 
   recentEntries.sort((a, b) => b.mtimeMs - a.mtimeMs);
   return {
-    recentEntries: recentEntries.slice(0, 8),
+    recentEntries: recentEntries.slice(0, 3),
     rolling90d: {
       costUsd: Number(rolling90dCostUsd.toFixed(4)),
       totalTokens: rolling90dTokens,

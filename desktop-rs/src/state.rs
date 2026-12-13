@@ -844,6 +844,7 @@ pub struct AntigravityAdapter {
     offered_hook_oneshots: HashMap<String, i64>,
     acked_done: HashMap<String, i64>,
     dismissed: HashMap<String, i64>,
+    seat_order: Vec<String>,
 }
 
 impl AntigravityAdapter {
@@ -858,6 +859,7 @@ impl AntigravityAdapter {
             offered_hook_oneshots: HashMap::new(),
             acked_done: HashMap::new(),
             dismissed: HashMap::new(),
+            seat_order: Vec::new(),
         }
     }
 
@@ -958,7 +960,7 @@ impl AntigravityAdapter {
     }
 
     fn read_sessions(
-        &self,
+        &mut self,
         now: i64,
     ) -> (Option<Value>, usize, Vec<(String, String, bool, bool, bool, bool)>) {
         let Some(stored) = read_json(&self.paths.hook_state()) else {
@@ -995,25 +997,42 @@ impl AntigravityAdapter {
             }
         }
         if sessions.is_empty() {
+            self.seat_order.clear();
             return (None, 0, Vec::new());
         }
-        // Sort newest-first so ties always pick the most recently active session.
+        // Sort newest-first to select the top 3 recent sessions, then pin them into sticky seats
+        // so pets never jump or swap positions when multiple chats update concurrently.
         sessions.sort_by(|a, b| {
             let ta = a.1.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
             let tb = b.1.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
-            tb.cmp(&ta)
+            tb.cmp(&ta).then_with(|| a.0.cmp(&b.0))
         });
+        sessions.truncate(3);
 
-        let busy_count = sessions
+        let active_set: HashSet<String> = sessions.iter().map(|(id, _)| id.clone()).collect();
+        self.seat_order.retain(|id| active_set.contains(id));
+        for (id, _) in &sessions {
+            if !self.seat_order.contains(id) && self.seat_order.len() < 3 {
+                self.seat_order.push(id.clone());
+            }
+        }
+        let mut by_id: HashMap<String, Value> = sessions.into_iter().collect();
+        let ordered: Vec<(String, Value)> = self
+            .seat_order
+            .iter()
+            .filter_map(|id| by_id.remove(id).map(|v| (id.clone(), v)))
+            .collect();
+
+        let busy_count = ordered
             .iter()
             .filter(|(_, s)| Self::hook_leased_work(s, now).is_some())
             .count();
 
         let focused_id = self.read_active_conversation(now);
 
-        // Build per-session roster entries (up to 5 concurrent named sessions)
+        // Build per-session roster entries in stable sticky seat order (up to 3 recent sessions)
         let mut entries: Vec<(String, String, bool, bool, bool, bool)> = Vec::new();
-        for (id, s) in &sessions {
+        for (id, s) in &ordered {
             if id.is_empty() {
                 continue;
             }
@@ -1054,55 +1073,11 @@ impl AntigravityAdapter {
             };
             let is_focused = focused_id.as_deref() == Some(id.as_str());
             entries.push((id.clone(), st, is_busy, is_err, is_focused, task_done));
-            if entries.len() >= 5 {
-                break;
-            }
         }
 
-        let is_active_session = |s: &Value| {
-            s.get("errorUntil")
-                .and_then(Value::as_i64)
-                .map_or(false, |e| e > now)
-                || Self::hook_leased_work(s, now).is_some()
-                || self.hook_has_unconsumed_oneshot(s, now)
-        };
-
-        // 1. If the focused conversation is actively working/erroring/celebrating, show it.
-        if let Some(ref fid) = focused_id {
-            if let Some((_, s)) = sessions.iter().find(|(id, _)| id == fid) {
-                if is_active_session(s) {
-                    return (Some(s.clone()), busy_count, entries);
-                }
-            }
-        }
-        // 2. Otherwise aggregate across all concurrent sessions: error > busy work > one-shot.
-        if let Some((_, s)) = sessions.iter().find(|(_, s)| {
-            s.get("errorUntil")
-                .and_then(Value::as_i64)
-                .map_or(false, |e| e > now)
-        }) {
-            return (Some(s.clone()), busy_count, entries);
-        }
-        if let Some((_, s)) = sessions
-            .iter()
-            .find(|(_, s)| Self::hook_leased_work(s, now).is_some())
-        {
-            return (Some(s.clone()), busy_count, entries);
-        }
-        if let Some((_, s)) = sessions
-            .iter()
-            .find(|(_, s)| self.hook_has_unconsumed_oneshot(s, now))
-        {
-            return (Some(s.clone()), busy_count, entries);
-        }
-        // 3. Fall back to focused conversation or most recently updated session.
-        if let Some(ref fid) = focused_id {
-            if let Some((_, s)) = sessions.iter().find(|(id, _)| id == fid) {
-                return (Some(s.clone()), busy_count, entries);
-            }
-        }
+        // Keep Seat 0 pinned as the main pet so main & companion pets never swap seats.
         (
-            sessions.into_iter().next().map(|(_, s)| s),
+            ordered.into_iter().next().map(|(_, s)| s),
             busy_count,
             entries,
         )
@@ -1155,7 +1130,23 @@ impl AntigravityAdapter {
         (rows, reset_until, status)
     }
 
-    fn read_context(&self, now: i64) -> Option<Value> {
+    fn read_context(&self, now: i64, primary_cid: Option<&str>) -> Option<Value> {
+        if let Some(cid) = primary_cid {
+            if let Some(analytics) = read_json(&self.paths.analytics_snapshot()) {
+                let updated = analytics.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+                if now - updated <= 10 * 60_000 {
+                    if let Some(list) = analytics.get("sessions").and_then(Value::as_array) {
+                        if let Some(found) = list.iter().find(|item| {
+                            item.get("conversationId").and_then(Value::as_str) == Some(cid)
+                        }) {
+                            if let Some(ctx) = found.get("context") {
+                                return Some(ctx.clone());
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let shared = read_json(&self.paths.context_snapshot())?;
         let updated = shared.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
         if now - updated > 10 * 60_000 {
@@ -1300,6 +1291,12 @@ impl AntigravityAdapter {
             None
         };
 
+        let context = if show_context {
+            self.read_context(now, conversation_id.as_deref())
+        } else {
+            None
+        };
+
         Snapshot {
             has_active_work: hook_work.is_some() || work.is_some(),
             state,
@@ -1317,11 +1314,7 @@ impl AntigravityAdapter {
             quota_tier,
             quota_low,
             recovering,
-            context: if show_context {
-                self.read_context(now)
-            } else {
-                None
-            },
+            context,
             busy_session_count,
             session_entries,
         }
@@ -1904,7 +1897,7 @@ impl PetEngine {
             .session_entries
             .iter()
             .filter(|(cid, _, _, _, _, _)| seen_cids.insert(cid.clone()))
-            .take(4)
+            .take(2)
             .map(|(cid, st, is_busy, is_error, is_focused, task_done)| {
                 let hash = cid
                     .bytes()

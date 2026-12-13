@@ -544,10 +544,10 @@ function render(next) {
     closeReport.title = label('Close');
     closeReport.setAttribute('aria-label', closeReport.title);
   }
+  renderQuotaRing(next.showQuotaRing && Number.isFinite(next.quotaFraction), next.quotaFraction, next.quotaLabel);
+  renderContextRing(next.showContext, next.context, next.contextRingMode);
+  popover.refresh();
   if (role !== 'character') {
-    renderQuotaRing(next.showQuotaRing, next.quotaFraction, next.quotaLabel);
-    renderContextRing(next.showContext, next.context, next.contextRingMode);
-    popover.refresh();
     if (previous && next.compaction && (next.compaction.id !== previous.compaction?.id ||
         next.compaction.count !== previous.compaction?.count) && role === 'context') showCompaction(next.compaction);
     measureHitRegions();
