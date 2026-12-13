@@ -122,6 +122,12 @@
           lastMainTap = now;
         }
       });
+      mainChar.addEventListener('auxclick', ev => {
+        if (ev.button === 1 && latestState?.conversationId) {
+          ev.stopPropagation();
+          window.pet.dismissSession(latestState.conversationId);
+        }
+      });
     }
   }
 

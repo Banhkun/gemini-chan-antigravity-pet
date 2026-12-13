@@ -1077,7 +1077,13 @@ fn main() {
                     }
                     "pet:menu" => {
                         if let Some(ov) = overlays.get(&kind) {
-                            let dismiss_cid = msg.payload.as_str();
+                            let dismiss_cid = msg.payload.as_str().or_else(|| {
+                                engine
+                                    .current_state_json
+                                    .as_ref()
+                                    .and_then(|v| v.get("conversationId"))
+                                    .and_then(Value::as_str)
+                            });
                             let popup = build_context_menu(
                                 &engine,
                                 Some(kind.as_str()),
