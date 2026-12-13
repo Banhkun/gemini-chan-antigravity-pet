@@ -306,6 +306,26 @@ pub fn is_antigravity_in_view() -> bool {
     }
 }
 
+/// Returns true if the conversation still exists in Antigravity's local storage
+/// (`conversations/<id>.db` or `brain/<id>`). Returns true if the base directory itself
+/// isn't found (e.g. non-standard data dir) so we never falsely hide sessions.
+pub fn conversation_exists(conversation_id: &str) -> bool {
+    if conversation_id.is_empty() {
+        return true;
+    }
+    let Some(home) = dirs::home_dir() else {
+        return true;
+    };
+    let agy_dir = home.join(".gemini").join("antigravity");
+    let conv_dir = agy_dir.join("conversations");
+    let brain_dir = agy_dir.join("brain");
+    if !conv_dir.is_dir() && !brain_dir.is_dir() {
+        return true;
+    }
+    conv_dir.join(format!("{conversation_id}.db")).is_file()
+        || brain_dir.join(conversation_id).is_dir()
+}
+
 /// Looks up the human-readable conversation title from Antigravity's local summaries protobuf.
 pub fn lookup_conversation_title(conversation_id: &str) -> Option<String> {
     if conversation_id.len() < 8 {

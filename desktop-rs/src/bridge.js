@@ -83,7 +83,7 @@
     moveDrag: point => post('pet:drag-move', point),
     finishDrag: point => invoke('pet:drag-end', point),
     cancelDrag: () => post('pet:drag-cancel'),
-    menu: () => post('pet:menu')
+    menu: conversationId => post('pet:menu', conversationId)
   };
 
   // --- Compact Mini Rings + Multi-Session Companion Strip ---
@@ -221,6 +221,11 @@
         el.addEventListener('dblclick', ev => {
           ev.stopPropagation();
           window.pet.jumpSession(s.conversationId);
+        });
+        el.addEventListener('contextmenu', ev => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          window.pet.menu(s.conversationId);
         });
 
         rosterEl.appendChild(el);

@@ -18,11 +18,26 @@ const GROUPS: [(&str, &str); 3] = [
     ("Chill & Vibes", "vibe"),
 ];
 
-pub fn build_context_menu(engine: &PetEngine, kind: Option<&str>, overlay_hidden: bool) -> Menu {
+pub fn build_context_menu(
+    engine: &PetEngine,
+    kind: Option<&str>,
+    overlay_hidden: bool,
+    dismiss_session_id: Option<&str>,
+) -> Menu {
     let menu = Menu::new();
     let cfg = &engine.config;
     let lang = cfg.language.as_str();
     let selected = engine.playback.selected();
+
+    if let Some(cid) = dismiss_session_id {
+        let _ = menu.append(&MenuItem::with_id(
+            format!("dismiss:{cid}"),
+            "Dismiss This Chat",
+            true,
+            None,
+        ));
+        let _ = menu.append(&PredefinedMenuItem::separator());
+    }
 
     if let Some(k) = kind {
         let (label_key, id) = match k {

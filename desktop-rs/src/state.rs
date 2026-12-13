@@ -972,6 +972,9 @@ impl AntigravityAdapter {
                     if self.dismissed.get(id).map_or(false, |d| *d >= updated) {
                         continue;
                     }
+                    if !crate::win32::conversation_exists(id) {
+                        continue;
+                    }
                     sessions.push((id.clone(), s.clone()));
                 }
             }
@@ -983,7 +986,9 @@ impl AntigravityAdapter {
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string();
-                if !self.dismissed.get(&id).map_or(false, |d| *d >= updated) {
+                if !self.dismissed.get(&id).map_or(false, |d| *d >= updated)
+                    && crate::win32::conversation_exists(&id)
+                {
                     sessions.push((id, stored.clone()));
                 }
             }

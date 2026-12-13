@@ -312,7 +312,7 @@ fn main() {
     }
 
     // System tray
-    let mut tray_menu: Menu = build_context_menu(&engine, None, false);
+    let mut tray_menu: Menu = build_context_menu(&engine, None, false, None);
     let tray_icon = load_tray_icon(&logo_path);
     let tray = {
         let mut b = TrayIconBuilder::new()
@@ -549,7 +549,7 @@ fn main() {
                              engine: &PetEngine,
                              overlay_hidden: bool| {
         if let Some(ref t) = tray {
-            *tray_menu = build_context_menu(engine, None, overlay_hidden);
+            *tray_menu = build_context_menu(engine, None, overlay_hidden, None);
             t.set_menu(Some(Box::new(tray_menu.clone())));
         }
     };
@@ -704,6 +704,11 @@ fn main() {
                     if let Some(snd) = s {
                         play_sound(&engine, &overlays, snd);
                     }
+                } else if let Some(cid) = id.strip_prefix("dismiss:") {
+                    engine.adapter.dismiss_session(cid);
+                    let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
+                    engine.tick(pet_vis, false, true);
+                    broadcast_state(&engine, &overlays);
                 } else if let Some(kind_str) = id.strip_prefix("hide:") {
                     let key = match kind_str {
                         "character" => "showPet",
@@ -992,7 +997,13 @@ fn main() {
                     }
                     "pet:menu" => {
                         if let Some(ov) = overlays.get(&kind) {
-                            let popup = build_context_menu(&engine, Some(kind.as_str()), overlay_hidden);
+                            let dismiss_cid = msg.payload.as_str();
+                            let popup = build_context_menu(
+                                &engine,
+                                Some(kind.as_str()),
+                                overlay_hidden,
+                                dismiss_cid,
+                            );
                             let pos = cursor_physical().map(|(x, y)| {
                                 muda::dpi::Position::Physical(muda::dpi::PhysicalPosition::new(x, y))
                             });
