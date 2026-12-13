@@ -953,7 +953,25 @@ fn main() {
                     "pet:jump-session" => {
                         if let Some(cid) = msg.payload.as_str() {
                             engine.adapter.ack_session_done(cid);
-                            jump_to_session(cid);
+                            // Count how many newer active sessions share the exact same title so Ctrl+K picks the right one.
+                            let dup_index = engine
+                                .current_state_json
+                                .as_ref()
+                                .and_then(|st| st.get("sessions"))
+                                .and_then(Value::as_array)
+                                .map(|arr| {
+                                    let target_label = arr
+                                        .iter()
+                                        .find(|s| s.get("conversationId").and_then(Value::as_str) == Some(cid))
+                                        .and_then(|s| s.get("label").and_then(Value::as_str));
+                                    let Some(tl) = target_label else { return 0; };
+                                    arr.iter()
+                                        .take_while(|s| s.get("conversationId").and_then(Value::as_str) != Some(cid))
+                                        .filter(|s| s.get("label").and_then(Value::as_str) == Some(tl))
+                                        .count()
+                                })
+                                .unwrap_or(0);
+                            jump_to_session(cid, dup_index);
                             let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
                             engine.tick(pet_vis, false, true);
                             broadcast_state(&engine, &overlays);

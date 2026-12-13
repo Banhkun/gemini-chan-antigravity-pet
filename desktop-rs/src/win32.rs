@@ -24,7 +24,7 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-    VIRTUAL_KEY, VK_CONTROL, VK_K, VK_MENU, VK_RETURN, VK_V,
+    VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_K, VK_MENU, VK_RETURN, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassNameW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo,
@@ -635,8 +635,9 @@ fn send_key(vk: VIRTUAL_KEY) {
 
 /// Navigates to the given conversation:
 /// 1. If a separate Antigravity window has a matching title, focuses that window directly.
-/// 2. Otherwise focuses the main Antigravity window, copies the title, and triggers Ctrl+K -> Ctrl+V -> Enter.
-pub fn jump_to_session(conversation_id: &str) -> Option<String> {
+/// 2. Otherwise focuses the main Antigravity window, copies the title, and triggers
+///    Ctrl+K -> Ctrl+V -> Down*dup_index -> Enter.
+pub fn jump_to_session(conversation_id: &str, dup_index: usize) -> Option<String> {
     let title = lookup_conversation_title(conversation_id);
     let agy_windows = find_antigravity_windows();
     if agy_windows.is_empty() {
@@ -662,7 +663,7 @@ pub fn jump_to_session(conversation_id: &str) -> Option<String> {
         }
     }
 
-    // 2. Single-window quick-switcher jump (focus Antigravity -> Ctrl+K -> paste title -> Enter)
+    // 2. Single-window quick-switcher jump (focus Antigravity -> Ctrl+K -> paste title -> Down*dup_index -> Enter)
     let target_hwnd = agy_windows[0].0;
     let query = title.clone().unwrap_or_else(|| conversation_id.to_string());
     std::thread::spawn(move || {
@@ -673,6 +674,10 @@ pub fn jump_to_session(conversation_id: &str) -> Option<String> {
             std::thread::sleep(std::time::Duration::from_millis(160));
             send_ctrl_key(VK_V);
             std::thread::sleep(std::time::Duration::from_millis(180));
+            for _ in 0..dup_index.min(8) {
+                send_key(VK_DOWN);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
             send_key(VK_RETURN);
         }
     });
