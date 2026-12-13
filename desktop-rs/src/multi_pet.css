@@ -110,7 +110,7 @@ body[data-role="character"][data-pet-count="5"] .bubble-space .bubble {
 #session-roster {
   position: fixed;
   right: 215px;
-  bottom: 12px;
+  bottom: 24px;
   display: flex;
   flex-direction: row-reverse;
   align-items: flex-end;
@@ -119,10 +119,10 @@ body[data-role="character"][data-pet-count="5"] .bubble-space .bubble {
   pointer-events: none;
   max-width: 410px;
 }
-body[data-pet-count="2"] #session-roster { right: 210px; }
-body[data-pet-count="3"] #session-roster { right: 175px; }
-body[data-pet-count="4"] #session-roster { right: 145px; }
-body[data-pet-count="5"] #session-roster { right: 128px; }
+body[data-pet-count="2"] #session-roster { right: 210px; bottom: 24px; }
+body[data-pet-count="3"] #session-roster { right: 175px; bottom: 21px; }
+body[data-pet-count="4"] #session-roster { right: 145px; bottom: 19px; }
+body[data-pet-count="5"] #session-roster { right: 128px; bottom: 18px; }
 
 .companion-pet {
   position: relative;
