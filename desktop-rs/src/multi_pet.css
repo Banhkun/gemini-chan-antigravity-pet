@@ -233,6 +233,32 @@ body[data-pet-count="5"] .companion-stage { width: 72px; height: 72px; }
   color: #6ee7b7;
   box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
 }
+.companion-pet[data-waiting="true"] .companion-pill,
+.main-waiting-pill:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(58, 36, 8, 0.96);
+  border: 1.5px solid #f59e0b;
+  color: #fde68a;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.72);
+  animation: agy-wait-pulse 1.3s ease-in-out infinite;
+}
+.main-waiting-pill {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font: 800 13px/1 system-ui, -apple-system, sans-serif;
+  pointer-events: none;
+  z-index: 30;
+}
+@keyframes agy-wait-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.14); opacity: 0.85; }
+}
 .companion-ctx-ring {
   --ring-accent: #6cdbdf;
   position: absolute;

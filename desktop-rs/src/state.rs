@@ -76,6 +76,7 @@ pub struct SessionPetSlot {
     pub state: String,
     pub action: ResolvedAction,
     pub is_busy: bool,
+    pub is_waiting: bool,
     pub is_error: bool,
     pub is_focused: bool,
     pub task_done: bool,
@@ -831,7 +832,8 @@ pub struct Snapshot {
     pub recovering: bool,
     pub context: Option<Value>,
     pub busy_session_count: usize,
-    pub session_entries: Vec<(String, String, bool, bool, bool, bool)>, // (id, state, is_busy, is_error, is_focused, task_done)
+    pub is_waiting: bool,
+    pub session_entries: Vec<(String, String, bool, bool, bool, bool, bool)>, // (id, state, is_busy, is_waiting, is_error, is_focused, task_done)
 }
 
 pub struct AntigravityAdapter {
@@ -962,7 +964,7 @@ impl AntigravityAdapter {
     fn read_sessions(
         &mut self,
         now: i64,
-    ) -> (Option<Value>, usize, Vec<(String, String, bool, bool, bool, bool)>) {
+    ) -> (Option<Value>, usize, Vec<(String, String, bool, bool, bool, bool, bool)>) {
         let Some(stored) = read_json(&self.paths.hook_state()) else {
             return (None, 0, Vec::new());
         };
@@ -1031,7 +1033,7 @@ impl AntigravityAdapter {
         let focused_id = self.read_active_conversation(now);
 
         // Build per-session roster entries in stable sticky seat order (up to 3 recent sessions)
-        let mut entries: Vec<(String, String, bool, bool, bool, bool)> = Vec::new();
+        let mut entries: Vec<(String, String, bool, bool, bool, bool, bool)> = Vec::new();
         for (id, s) in &ordered {
             if id.is_empty() {
                 continue;
@@ -1040,21 +1042,27 @@ impl AntigravityAdapter {
             let event = s.get("event").and_then(Value::as_str);
             let raw_state = s.get("state").and_then(Value::as_str).unwrap_or("idle");
             let acked = self.acked_done.get(id).map_or(false, |a| *a >= updated);
-            let work = Self::hook_leased_work(s, now);
-            let is_busy = work.is_some();
-            let is_err = s
-                .get("errorUntil")
-                .and_then(Value::as_i64)
-                .map_or(false, |e| e > now)
-                || (event == Some("Stop") && raw_state == "error" && !acked);
-            let task_done = event == Some("Stop") && !is_busy && !is_err && !acked;
-            let oneshot = if self.hook_has_unconsumed_oneshot(s, now) {
+            let is_waiting = event == Some("WaitingForInput")
+                || raw_state == "waiting"
+                || s.get("isWaiting").and_then(Value::as_bool) == Some(true);
+            let work = if is_waiting { None } else { Self::hook_leased_work(s, now) };
+            let is_busy = !is_waiting && work.is_some();
+            let is_err = !is_waiting
+                && (s
+                    .get("errorUntil")
+                    .and_then(Value::as_i64)
+                    .map_or(false, |e| e > now)
+                    || (event == Some("Stop") && raw_state == "error" && !acked));
+            let task_done = event == Some("Stop") && !is_waiting && !is_busy && !is_err && !acked;
+            let oneshot = if !is_waiting && self.hook_has_unconsumed_oneshot(s, now) {
                 Some(raw_state.to_string())
             } else {
                 None
             };
             let st = if is_err {
                 "error".to_string()
+            } else if is_waiting {
+                "waiting".to_string()
             } else if let Some(w) = work {
                 w.to_string()
             } else if task_done {
@@ -1072,7 +1080,7 @@ impl AntigravityAdapter {
                 "idle".to_string()
             };
             let is_focused = focused_id.as_deref() == Some(id.as_str());
-            entries.push((id.clone(), st, is_busy, is_err, is_focused, task_done));
+            entries.push((id.clone(), st, is_busy, is_waiting, is_err, is_focused, task_done));
         }
 
         // Keep Seat 0 pinned as the main pet so main & companion pets never swap seats.
@@ -1260,8 +1268,16 @@ impl AntigravityAdapter {
             .max(hook_updated)
             .max(last_busy);
 
+        let primary_waiting = hook.as_ref().map_or(false, |h| {
+            h.get("event").and_then(Value::as_str) == Some("WaitingForInput")
+                || h.get("state").and_then(Value::as_str) == Some("waiting")
+                || h.get("isWaiting").and_then(Value::as_bool) == Some(true)
+        });
+
         let state = if error_until.map_or(false, |e| e > now) {
             "error".to_string()
+        } else if primary_waiting {
+            "waiting".to_string()
         } else if let Some((ref s, _)) = hook_one_shot {
             s.clone()
         } else if reset_until.map_or(false, |r| r > now) {
@@ -1316,6 +1332,7 @@ impl AntigravityAdapter {
             recovering,
             context,
             busy_session_count,
+            is_waiting: primary_waiting,
             session_entries,
         }
     }
@@ -1896,9 +1913,9 @@ impl PetEngine {
         let session_slots: Vec<SessionPetSlot> = snap
             .session_entries
             .iter()
-            .filter(|(cid, _, _, _, _, _)| seen_cids.insert(cid.clone()))
+            .filter(|(cid, _, _, _, _, _, _)| seen_cids.insert(cid.clone()))
             .take(2)
-            .map(|(cid, st, is_busy, is_error, is_focused, task_done)| {
+            .map(|(cid, st, is_busy, is_waiting, is_error, is_focused, task_done)| {
                 let hash = cid
                     .bytes()
                     .fold(2166136261u64, |acc, b| (acc ^ u64::from(b)).wrapping_mul(16777619));
@@ -1924,6 +1941,7 @@ impl PetEngine {
                     state: st.clone(),
                     action: act,
                     is_busy: *is_busy,
+                    is_waiting: *is_waiting,
                     is_error: *is_error,
                     is_focused: *is_focused,
                     task_done: *task_done,
@@ -1940,6 +1958,7 @@ impl PetEngine {
             "side": self.layout_side,
             "conversationId": primary_conv_id,
             "conversationTitle": primary_title,
+            "isWaiting": snap.is_waiting,
             "showBubble": self.config.show_bubble,
             "showPet": self.config.show_pet,
             "showQuotaRing": self.config.show_quota_ring,

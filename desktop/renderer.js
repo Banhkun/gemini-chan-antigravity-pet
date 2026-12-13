@@ -545,7 +545,7 @@ function render(next) {
     closeReport.setAttribute('aria-label', closeReport.title);
   }
   renderQuotaRing(next.showQuotaRing && Number.isFinite(next.quotaFraction), next.quotaFraction, next.quotaLabel);
-  renderContextRing(next.showContext, next.context, next.contextRingMode);
+  renderContextRing(next.showContext && Boolean(next.context?.available || next.context?.usedTokens > 0), next.context, next.contextRingMode);
   popover.refresh();
   if (role !== 'character') {
     if (previous && next.compaction && (next.compaction.id !== previous.compaction?.id ||

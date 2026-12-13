@@ -197,6 +197,10 @@ export function readDatabase(appDataDir, conversationId, { force = false } = {})
     const checkpointSteps = [];
     const checkpointRequests = [];
     const checkpointRows = [];
+    let lastStep = null;
+    let hasWaitingStep = false;
+    let hasRunningStep = false;
+    let hasPendingStep = false;
     const cols = db.prepare('PRAGMA table_info(steps)').all().map(col => col.name);
     const hasStepType = cols.includes('step_type');
     const hasStatus = cols.includes('status');
@@ -213,6 +217,19 @@ export function readDatabase(appDataDir, conversationId, { force = false } = {})
         const completedMs = milliseconds(first(f, 8));
         const startedMs = milliseconds(first(f, 32));
         times.set(row.idx, { createdMs, viewableMs, finishedMs, completedMs, startedMs });
+        if (hasStatus) {
+          if (row.status === 9) hasWaitingStep = true;
+          else if (row.status === 2) hasRunningStep = true;
+          else if (row.status === 1) hasPendingStep = true;
+        }
+        lastStep = {
+          idx: row.idx,
+          stepType: hasStepType ? row.step_type : null,
+          status: hasStatus ? row.status : null,
+          createdMs,
+          finishedMs,
+          completedMs
+        };
         if (hasStepType && row.step_type === 23) {
           checkpointRows.push({
             idx: row.idx,
@@ -304,7 +321,17 @@ export function readDatabase(appDataDir, conversationId, { force = false } = {})
         }
       }
     }
-    const value = { generations, times, checkpointSteps, latestCheckpoint, checkpointRequests };
+    const value = {
+      generations,
+      times,
+      checkpointSteps,
+      latestCheckpoint,
+      checkpointRequests,
+      lastStep,
+      hasWaitingStep,
+      hasRunningStep,
+      hasPendingStep
+    };
     cache.set(path, { stamp, value });
     if (cache.size > 12) cache.delete(cache.keys().next().value);
     return value;

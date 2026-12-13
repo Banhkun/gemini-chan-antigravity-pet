@@ -17,7 +17,11 @@ import { estimateQuotaCapacity, pollAgyQuota } from './quota-client.mjs';
 const POLL_INTERVAL_MS = 2000;
 const SESSION_WINDOW_MS = 2 * 60 * 60_000;
 const ACTIVE_BUSY_MS = 14_000;
+const WAITING_SILENCE_MS = 8_000;
 const RETENTION_90D_MS = 90 * 24 * 60 * 60_000;
+const IS_ONCE_MODE = process.argv.includes('--once');
+// Startup blank: only spawn pets for chats that have live activity AFTER collector boot.
+const BOOT_AT_MS = IS_ONCE_MODE ? 0 : Date.now();
 
 const home = homedir();
 const dataDir = process.env.GEMINI_CHAN_DATA_DIR && process.env.GEMINI_CHAN_DATA_DIR.length > 2
@@ -270,7 +274,7 @@ function scanAllRecentConversations(now) {
           cycle5hTokens += toks;
         }
       }
-      if (baseDir === appDataDir && now - mtimeMs < SESSION_WINDOW_MS) {
+      if (baseDir === appDataDir && mtimeMs >= BOOT_AT_MS && now - mtimeMs < SESSION_WINDOW_MS) {
         recentEntries.push(entry);
       }
     }
@@ -293,18 +297,26 @@ function scanAllRecentConversations(now) {
 
 function deriveStateFromDb(entry, summary, now) {
   const age = now - entry.mtimeMs;
+  const db = entry.db;
   const lastEv = entry.events.at(-1);
-  const isError = lastEv?.status === 'error' && age < 15_000;
-  const isBusy = !isError && age < ACTIVE_BUSY_MS;
+  const lastStep = db?.lastStep || null;
+  const lastStepUnfinished = Boolean(lastStep && !Number.isFinite(lastStep.completedMs) && !Number.isFinite(lastStep.finishedMs));
+  const isWaiting = Boolean(
+    db?.hasWaitingStep === true ||
+    ((db?.hasRunningStep || db?.hasPendingStep) && lastStepUnfinished && age >= WAITING_SILENCE_MS && age < 30 * 60_000)
+  );
+  const isError = !isWaiting && ((lastEv?.status === 'error' || lastStep?.status === 4) && age < 15_000);
+  const isBusy = !isWaiting && !isError && (db?.hasRunningStep || db?.hasPendingStep || age < ACTIVE_BUSY_MS);
   return {
     conversationId: entry.id,
-    event: isBusy ? 'PreInvocation' : 'Stop',
-    state: isError ? 'error' : isBusy ? 'coding' : 'done',
+    event: isWaiting ? 'WaitingForInput' : isBusy ? 'PreInvocation' : 'Stop',
+    state: isWaiting ? 'waiting' : isError ? 'error' : isBusy ? 'coding' : 'done',
+    isWaiting,
     tool: null,
     updatedAt: Math.trunc(entry.mtimeMs),
     eventId: `db:${entry.id}:${Math.trunc(entry.mtimeMs)}`,
     turnId: isBusy ? `turn:${Math.trunc(entry.mtimeMs)}` : null,
-    until: !isBusy && !isError && age < 20_000 ? Math.trunc(entry.mtimeMs) + 6000 : null,
+    until: !isWaiting && !isBusy && !isError && age < 20_000 ? Math.trunc(entry.mtimeMs) + 6000 : null,
     errorUntil: isError ? Math.trunc(entry.mtimeMs) + 6000 : null,
     recoveryUntil: null,
     welcome: false
@@ -331,7 +343,7 @@ async function runCycle({ forceQuota = false, skipQuota = false } = {}) {
     sessions: sessionsObj
   });
 
-  // 2. Write ground-truth context-snapshot.json
+  // 2. Write ground-truth context-snapshot.json (clear on blank startup so no stale ring appears)
   if (primary) {
     writeJsonAtomic(contextOutPath, {
       updatedAt: now,
@@ -342,6 +354,13 @@ async function runCycle({ forceQuota = false, skipQuota = false } = {}) {
         conversationId: primary.conversationId,
         etag: `db:${primary.conversationId}:${primary.updatedAt}`
       }
+    });
+  } else {
+    writeJsonAtomic(contextOutPath, {
+      updatedAt: now,
+      appDataDir,
+      activity: 0,
+      context: null
     });
   }
 

@@ -176,9 +176,21 @@
     if (!rosterEl) return;
 
     const mainChar = document.getElementById('character');
-    if (mainChar && state.conversationId) {
-      const title = state.conversationTitle || state.conversationId.slice(0, 8);
-      mainChar.title = `${title} (Gemini-chan) · Double-click to jump · Right-click for menu`;
+    if (mainChar) {
+      if (state.conversationId) {
+        const title = state.conversationTitle || state.conversationId.slice(0, 8);
+        const waitHint = state.isWaiting ? ' | Waiting for input' : '';
+        mainChar.title = `${title} (Gemini-chan${waitHint}) | Double-click to jump | Right-click for menu`;
+      }
+      let mainPill = document.getElementById('main-waiting-pill');
+      if (!mainPill) {
+        mainPill = document.createElement('span');
+        mainPill.id = 'main-waiting-pill';
+        mainPill.className = 'main-waiting-pill';
+        mainPill.textContent = '?';
+        mainChar.appendChild(mainPill);
+      }
+      mainPill.hidden = !state.isWaiting;
     }
 
     // Enrich CTX ring tooltip + click report card with offline Cost ($), Speed (tok/s), TTFT, Cache Hit/Drops, and 90d spend
@@ -317,13 +329,14 @@
       const scale = Number.isFinite(s.visualScale) ? s.visualScale : 1;
       slot.stage.style.transform = scale !== 1 ? `scale(${scale})` : '';
       slot.stage.style.transformOrigin = 'center bottom';
-      const statusText = s.taskDone ? 'Done' : s.isError ? 'Error' : s.state;
+      const statusText = s.isWaiting ? 'Waiting for input' : s.taskDone ? 'Done' : s.isError ? 'Error' : s.state;
       slot.el.title = `${s.label} (${s.petName || 'Pet'} | ${statusText}) | Double-click to jump`;
       slot.el.dataset.busy = String(Boolean(s.isBusy));
+      slot.el.dataset.waiting = String(Boolean(s.isWaiting));
       slot.el.dataset.done = String(Boolean(s.taskDone));
       slot.el.dataset.error = String(Boolean(s.isError));
       slot.el.dataset.focused = String(Boolean(s.isFocused));
-      slot.pill.textContent = s.taskDone ? '✓' : s.isError ? '!' : '';
+      slot.pill.textContent = s.isWaiting ? '?' : s.taskDone ? '✓' : s.isError ? '!' : '';
 
       const sa = analyticsById.get(s.conversationId);
       const sctx = sa?.context;
