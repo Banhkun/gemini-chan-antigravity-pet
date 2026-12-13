@@ -1,0 +1,192 @@
+{
+  "name": "LLMPET · Claude Ojou",
+  "priority": 0,
+  "visualScale": 0.8,
+  "actions": {
+    "idle": {
+      "frames": [
+        "idle.gif"
+      ]
+    },
+    "thinking": {
+      "frames": [
+        "thinking.gif"
+      ]
+    },
+    "coding": {
+      "frames": [
+        "coding.gif"
+      ]
+    },
+    "reading": {
+      "frames": [
+        "reading.gif"
+      ]
+    },
+    "running": {
+      "frames": [
+        "running.gif"
+      ]
+    },
+    "done": {
+      "frames": [
+        "done.gif"
+      ]
+    },
+    "error": {
+      "frames": [
+        "error.gif"
+      ]
+    },
+    "low_quota": {
+      "frames": [
+        "low_quota.gif"
+      ]
+    },
+    "petting": {
+      "frames": [
+        "done.gif"
+      ]
+    },
+    "reset_hype": {
+      "frames": [
+        "done.gif"
+      ]
+    },
+    "searching": {
+      "frames": [
+        "running.gif"
+      ]
+    },
+    "sweat": {
+      "frames": [
+        "sweat.gif"
+      ]
+    },
+    "sleeping": {
+      "frames": [
+        "sleeping.gif"
+      ]
+    },
+    "proud": {
+      "frames": [
+        "proud.gif"
+      ]
+    },
+    "spin": {
+      "frames": [
+        "done.gif"
+      ]
+    },
+    "wave": {
+      "frames": [
+        "wave.gif"
+      ]
+    },
+    "coffee": {
+      "frames": [
+        "coffee.gif"
+      ]
+    },
+    "music": {
+      "frames": [
+        "music.gif"
+      ]
+    },
+    "waiting": {
+      "frames": [
+        "waiting.gif"
+      ]
+    },
+    "magic": {
+      "frames": [
+        "proud.gif"
+      ]
+    },
+    "wrench": {
+      "frames": [
+        "wrench.gif"
+      ]
+    },
+    "notes": {
+      "frames": [
+        "notes.gif"
+      ]
+    },
+    "brainstorm": {
+      "frames": [
+        "brainstorm.gif"
+      ]
+    },
+    "dangling": {
+      "frames": [
+        "reading.gif"
+      ]
+    },
+    "eat_tokens": {
+      "frames": [
+        "done.gif"
+      ]
+    },
+    "edge_peek": {
+      "frames": [
+        "edge_peek.gif"
+      ]
+    },
+    "holo_desk": {
+      "frames": [
+        "holo_desk.gif"
+      ]
+    },
+    "holo_panels": {
+      "frames": [
+        "holo_panels.gif"
+      ]
+    },
+    "pout_turn": {
+      "frames": [
+        "low_quota.gif"
+      ]
+    },
+    "morning_stretch": {
+      "frames": [
+        "wave.gif"
+      ]
+    },
+    "noon_wrist_stretch": {
+      "frames": [
+        "coffee.gif"
+      ]
+    },
+    "evening_lamp": {
+      "frames": [
+        "sleeping.gif"
+      ]
+    },
+    "bedtime_blanket": {
+      "frames": [
+        "bedtime_blanket.gif"
+      ]
+    },
+    "planet_flick": {
+      "frames": [
+        "coffee.gif"
+      ]
+    },
+    "pet_nuzzle": {
+      "frames": [
+        "wave.gif"
+      ]
+    },
+    "head_tilt_wait": {
+      "frames": [
+        "reading.gif"
+      ]
+    },
+    "quota_half": {
+      "frames": [
+        "waiting.gif"
+      ]
+    }
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "name": "Big Blue Fish",
+  "priority": 0,
+  "visualScale": 0.88,
+  "actions": {
+    "idle": {
+      "video": "idle.webm"
+    },
+    "thinking": {
+      "video": "thinking.webm"
+    },
+    "coding": {
+      "video": "coding.webm"
+    },
+    "reading": {
+      "video": "reading.webm"
+    },
+    "running": {
+      "video": "running.webm"
+    },
+    "done": {
+      "video": "done.webm"
+    },
+    "error": {
+      "video": "error.webm"
+    },
+    "low_quota": {
+      "video": "low_quota.webm"
+    },
+    "petting": {
+      "video": "petting.webm"
+    },
+    "reset_hype": {
+      "video": "reset_hype.webm"
+    },
+    "searching": {
+      "video": "idle.webm"
+    },
+    "sweat": {
+      "video": "sweat.webm"
+    },
+    "sleeping": {
+      "video": "sleeping.webm"
+    },
+    "proud": {
+      "video": "proud.webm"
+    },
+    "spin": {
+      "video": "done.webm"
+    },
+    "wave": {
+      "video": "wave.webm"
+    },
+    "coffee": {
+      "video": "coffee.webm"
+    },
+    "music": {
+      "video": "proud.webm"
+    },
+    "waiting": {
+      "video": "idle.webm"
+    },
+    "magic": {
+      "video": "magic.webm"
+    },
+    "wrench": {
+      "video": "wrench.webm"
+    },
+    "notes": {
+      "video": "reading.webm"
+    },
+    "brainstorm": {
+      "video": "magic.webm"
+    },
+    "dangling": {
+      "video": "dangling.webm"
+    },
+    "eat_tokens": {
+      "video": "eat_tokens.webm"
+    },
+    "edge_peek": {
+      "video": "sweat.webm"
+    },
+    "holo_desk": {
+      "video": "coding.webm"
+    },
+    "holo_panels": {
+      "video": "holo_panels.webm"
+    },
+    "pout_turn": {
+      "video": "pout_turn.webm"
+    },
+    "morning_stretch": {
+      "video": "morning_stretch.webm"
+    },
+    "noon_wrist_stretch": {
+      "video": "noon_wrist_stretch.webm"
+    },
+    "evening_lamp": {
+      "video": "evening_lamp.webm"
+    },
+    "bedtime_blanket": {
+      "video": "sleeping.webm"
+    },
+    "planet_flick": {
+      "video": "wrench.webm"
+    },
+    "pet_nuzzle": {
+      "video": "wave.webm"
+    },
+    "head_tilt_wait": {
+      "video": "idle.webm"
+    },
+    "quota_half": {
+      "video": "quota_half.webm"
+    }
+  }
+}
