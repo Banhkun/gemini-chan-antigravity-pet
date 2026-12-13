@@ -206,10 +206,6 @@
 
         const pill = document.createElement('span');
         pill.className = 'companion-pill';
-        const dot = document.createElement('span');
-        dot.className = 'companion-dot';
-        const txt = document.createElement('span');
-        pill.append(dot, txt);
 
         const closeBtn = document.createElement('span');
         closeBtn.className = 'companion-close';
@@ -237,16 +233,16 @@
         });
 
         rosterEl.appendChild(el);
-        slot = { el, v0, v1, img, txt, frontIdx: 0, currentMedia: null };
+        slot = { el, v0, v1, img, pill, frontIdx: 0, currentMedia: null };
         companionSlots.set(s.conversationId, slot);
       }
-      const statusText = s.taskDone ? '✓ Done' : s.isError ? '! Error' : s.state;
-      slot.el.title = `${s.petName || 'Pet'} · ${statusText} (${s.label}) · Double-click to jump · Middle-click to dismiss`;
+      const statusText = s.taskDone ? 'Done' : s.isError ? 'Error' : s.state;
+      slot.el.title = `${s.petName || 'Pet'} · ${statusText} · Double-click to jump`;
       slot.el.dataset.busy = String(Boolean(s.isBusy));
       slot.el.dataset.done = String(Boolean(s.taskDone));
       slot.el.dataset.error = String(Boolean(s.isError));
       slot.el.dataset.focused = String(Boolean(s.isFocused));
-      slot.txt.textContent = s.taskDone ? `✓ Done · ${s.label}` : `${statusText} · ${s.label}`;
+      slot.pill.textContent = s.taskDone ? '✓' : s.isError ? '!' : '';
       updateCompanionMedia(slot, s.action);
     }
 

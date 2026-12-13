@@ -128,58 +128,32 @@ body[data-pet-count="5"] .companion-stage { width: 72px; height: 72px; }
 }
 
 .companion-pill {
-  margin-top: -6px;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(18, 22, 34, 0.88);
-  border: 1px solid rgba(168, 130, 235, 0.52);
-  color: #eef1ff;
-  font: 600 9.5px/1.25 system-ui, -apple-system, sans-serif;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 124px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
-}
-body[data-pet-count="3"] .companion-pill { max-width: 100px; }
-body[data-pet-count="4"] .companion-pill { max-width: 84px; font-size: 8.5px; }
-body[data-pet-count="5"] .companion-pill { max-width: 72px; font-size: 8px; }
-
-.companion-dot {
-  width: 6px;
-  height: 6px;
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  flex-shrink: 0;
-  background: #94a3b8;
-}
-.companion-pet[data-busy="true"] .companion-dot {
-  background: #38bdf8;
-  box-shadow: 0 0 6px #38bdf8;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font: 700 11px/1 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 .companion-pet[data-done="true"] .companion-pill {
+  display: inline-flex;
   background: rgba(12, 42, 34, 0.94);
-  border-color: #34d399;
-  color: #a7f3d0;
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
-}
-.companion-pet[data-done="true"] .companion-dot {
-  background: #34d399;
-  box-shadow: 0 0 8px #34d399;
+  border: 1.5px solid #34d399;
+  color: #6ee7b7;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
 }
 .companion-pet[data-error="true"] .companion-pill {
+  display: inline-flex;
   background: rgba(54, 14, 24, 0.94);
-  border-color: #fb7185;
-  color: #fecdd3;
-}
-.companion-pet[data-error="true"] .companion-dot {
-  background: #f43f5e;
-  box-shadow: 0 0 6px #f43f5e;
-}
-.companion-pet[data-focused="true"] .companion-pill {
-  border-color: #c084fc;
+  border: 1.5px solid #fb7185;
+  color: #fda4af;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.55);
 }
 
 .companion-close {
