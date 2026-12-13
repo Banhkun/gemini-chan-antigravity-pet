@@ -66,6 +66,46 @@ body[data-role="character"][data-pet-count="5"] #character {
   transform: scale(0.38);
 }
 
+/* Keep the speech bubble tucked next to Gemini-chan's head as she scales down */
+body[data-role="character"] .bubble-space {
+  transition: padding-top 0.22s ease, translate 0.22s ease;
+}
+body[data-role="character"] .bubble-space .bubble {
+  transform-origin: right top;
+  transition: transform 0.22s ease;
+}
+body[data-role="character"][data-side="right"] .bubble-space .bubble {
+  transform-origin: left top;
+}
+body[data-role="character"][data-pet-count="2"] .bubble-space {
+  padding-top: 108px;
+  translate: calc(var(--toward-pet) * 145px) 0;
+}
+body[data-role="character"][data-pet-count="2"] .bubble-space .bubble {
+  transform: scale(0.86);
+}
+body[data-role="character"][data-pet-count="3"] .bubble-space {
+  padding-top: 132px;
+  translate: calc(var(--toward-pet) * 178px) 0;
+}
+body[data-role="character"][data-pet-count="3"] .bubble-space .bubble {
+  transform: scale(0.78);
+}
+body[data-role="character"][data-pet-count="4"] .bubble-space {
+  padding-top: 152px;
+  translate: calc(var(--toward-pet) * 198px) 0;
+}
+body[data-role="character"][data-pet-count="4"] .bubble-space .bubble {
+  transform: scale(0.74);
+}
+body[data-role="character"][data-pet-count="5"] .bubble-space {
+  padding-top: 164px;
+  translate: calc(var(--toward-pet) * 210px) 0;
+}
+body[data-role="character"][data-pet-count="5"] .bubble-space .bubble {
+  transform: scale(0.70);
+}
+
 /* Multi-session companion pet strip packed cleanly beside main pet inside the original 640x320 footprint */
 #session-roster {
   position: fixed;
