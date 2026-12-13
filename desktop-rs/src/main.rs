@@ -928,7 +928,19 @@ fn main() {
                     }
                     "pet:jump-session" => {
                         if let Some(cid) = msg.payload.as_str() {
+                            engine.adapter.ack_session_done(cid);
                             jump_to_session(cid);
+                            let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
+                            engine.tick(pet_vis, false, true);
+                            broadcast_state(&engine, &overlays);
+                        }
+                    }
+                    "pet:dismiss-session" => {
+                        if let Some(cid) = msg.payload.as_str() {
+                            engine.adapter.dismiss_session(cid);
+                            let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
+                            engine.tick(pet_vis, false, true);
+                            broadcast_state(&engine, &overlays);
                         }
                     }
                     "pet:one-shot-ended" => {

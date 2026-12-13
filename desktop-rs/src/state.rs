@@ -77,6 +77,7 @@ pub struct SessionPetSlot {
     pub is_busy: bool,
     pub is_error: bool,
     pub is_focused: bool,
+    pub task_done: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -829,7 +830,7 @@ pub struct Snapshot {
     pub recovering: bool,
     pub context: Option<Value>,
     pub busy_session_count: usize,
-    pub session_entries: Vec<(String, String, bool, bool, bool)>, // (id, state, is_busy, is_error, is_focused)
+    pub session_entries: Vec<(String, String, bool, bool, bool, bool)>, // (id, state, is_busy, is_error, is_focused, task_done)
 }
 
 pub struct AntigravityAdapter {
@@ -840,6 +841,8 @@ pub struct AntigravityAdapter {
     last_work_at: i64,
     finished_hook_oneshots: HashMap<String, i64>,
     offered_hook_oneshots: HashMap<String, i64>,
+    acked_done: HashMap<String, i64>,
+    dismissed: HashMap<String, i64>,
 }
 
 impl AntigravityAdapter {
@@ -852,7 +855,19 @@ impl AntigravityAdapter {
             last_work_at: 0,
             finished_hook_oneshots: HashMap::new(),
             offered_hook_oneshots: HashMap::new(),
+            acked_done: HashMap::new(),
+            dismissed: HashMap::new(),
         }
+    }
+
+    pub fn ack_session_done(&mut self, conversation_id: &str) {
+        self.acked_done.insert(conversation_id.to_string(), now_ms());
+    }
+
+    pub fn dismiss_session(&mut self, conversation_id: &str) {
+        let now = now_ms();
+        self.dismissed.insert(conversation_id.to_string(), now);
+        self.acked_done.insert(conversation_id.to_string(), now);
     }
 
     pub fn interact(&mut self) {
@@ -944,27 +959,33 @@ impl AntigravityAdapter {
     fn read_sessions(
         &self,
         now: i64,
-    ) -> (Option<Value>, usize, Vec<(String, String, bool, bool, bool)>) {
+    ) -> (Option<Value>, usize, Vec<(String, String, bool, bool, bool, bool)>) {
         let Some(stored) = read_json(&self.paths.hook_state()) else {
             return (None, 0, Vec::new());
         };
+        const SESSION_KEEP_MS: i64 = 2 * 60 * 60_000; // Keep idle/finished conversations for 2h
         let mut sessions: Vec<(String, Value)> = Vec::new();
         if let Some(map) = stored.get("sessions").and_then(Value::as_object) {
             for (id, s) in map {
                 let updated = s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
-                if now - updated < 30 * 60_000 {
+                if now - updated < SESSION_KEEP_MS {
+                    if self.dismissed.get(id).map_or(false, |d| *d >= updated) {
+                        continue;
+                    }
                     sessions.push((id.clone(), s.clone()));
                 }
             }
         } else {
             let updated = stored.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
-            if now - updated < 30 * 60_000 {
+            if now - updated < SESSION_KEEP_MS {
                 let id = stored
                     .get("conversationId")
                     .and_then(Value::as_str)
                     .unwrap_or("")
                     .to_string();
-                sessions.push((id, stored.clone()));
+                if !self.dismissed.get(&id).map_or(false, |d| *d >= updated) {
+                    sessions.push((id, stored.clone()));
+                }
             }
         }
         if sessions.is_empty() {
@@ -985,36 +1006,48 @@ impl AntigravityAdapter {
         let focused_id = self.read_active_conversation(now);
 
         // Build per-session roster entries (up to 5 concurrent named sessions)
-        let mut entries: Vec<(String, String, bool, bool, bool)> = Vec::new();
+        let mut entries: Vec<(String, String, bool, bool, bool, bool)> = Vec::new();
         for (id, s) in &sessions {
             if id.is_empty() {
                 continue;
             }
+            let updated = s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+            let event = s.get("event").and_then(Value::as_str);
+            let raw_state = s.get("state").and_then(Value::as_str).unwrap_or("idle");
+            let acked = self.acked_done.get(id).map_or(false, |a| *a >= updated);
+            let work = Self::hook_leased_work(s, now);
+            let is_busy = work.is_some();
             let is_err = s
                 .get("errorUntil")
                 .and_then(Value::as_i64)
-                .map_or(false, |e| e > now);
-            let work = Self::hook_leased_work(s, now);
-            let is_busy = work.is_some();
+                .map_or(false, |e| e > now)
+                || (event == Some("Stop") && raw_state == "error" && !acked);
+            let task_done = event == Some("Stop") && !is_busy && !is_err && !acked;
             let oneshot = if self.hook_has_unconsumed_oneshot(s, now) {
-                s.get("state").and_then(Value::as_str).map(String::from)
+                Some(raw_state.to_string())
             } else {
                 None
             };
-            let updated = s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
             let st = if is_err {
                 "error".to_string()
-            } else if let Some(os) = oneshot {
-                os
             } else if let Some(w) = work {
                 w.to_string()
+            } else if task_done {
+                // Keep pet in a clear "done/proud" state until user double-clicks to jump to it!
+                if matches!(raw_state, "proud" | "spin" | "done") {
+                    raw_state.to_string()
+                } else {
+                    "done".to_string()
+                }
+            } else if let Some(os) = oneshot {
+                os
             } else if now - updated >= NAP_AFTER_MS {
                 "sleeping".to_string()
             } else {
                 "idle".to_string()
             };
             let is_focused = focused_id.as_deref() == Some(id.as_str());
-            entries.push((id.clone(), st, is_busy, is_err, is_focused));
+            entries.push((id.clone(), st, is_busy, is_err, is_focused, task_done));
             if entries.len() >= 5 {
                 break;
             }
@@ -1848,7 +1881,7 @@ impl PetEngine {
         let session_slots: Vec<SessionPetSlot> = snap
             .session_entries
             .iter()
-            .map(|(cid, st, is_busy, is_error, is_focused)| {
+            .map(|(cid, st, is_busy, is_error, is_focused, task_done)| {
                 let hash = cid
                     .bytes()
                     .fold(2166136261u64, |acc, b| (acc ^ u64::from(b)).wrapping_mul(16777619));
@@ -1865,6 +1898,7 @@ impl PetEngine {
                     is_busy: *is_busy,
                     is_error: *is_error,
                     is_focused: *is_focused,
+                    task_done: *task_done,
                 }
             })
             .collect();
