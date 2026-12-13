@@ -346,17 +346,17 @@ fn main() {
         }
     }));
 
-    // Background 15ms input poller + 300ms state ticker
+    // Background 40ms input poller + 400ms state ticker (low CPU when idle)
     let timer_proxy = proxy.clone();
     thread::spawn(move || {
         let mut ticks: u64 = 0;
         loop {
-            thread::sleep(Duration::from_millis(15));
+            thread::sleep(Duration::from_millis(40));
             if timer_proxy.send_event(UserEvent::PollInput).is_err() {
                 break;
             }
             ticks += 1;
-            if ticks % 20 == 0 && timer_proxy.send_event(UserEvent::Tick).is_err() {
+            if ticks % 10 == 0 && timer_proxy.send_event(UserEvent::Tick).is_err() {
                 break;
             }
         }
@@ -374,6 +374,7 @@ fn main() {
     let mut overlay_hidden = false;
     let mut fullscreen_hidden = is_fullscreen_foreground();
     let mut ghost_mode = false;
+    let mut last_cursor_phys: Option<(i32, i32)> = None;
     let mut drag: Option<DragState> = None;
     let mut last_report_kind: Option<OverlayKind> = None;
     let mut last_cfg_mtime = config_mtime(&paths.unified_config());
@@ -565,16 +566,10 @@ fn main() {
         match event {
             Event::NewEvents(StartCause::Init) => {}
             Event::UserEvent(UserEvent::PollInput) => {
-                // Show on desktop and all normal windows; auto-hide only for fullscreen apps/games.
-                let fs_now = is_fullscreen_foreground();
-                if fs_now != fullscreen_hidden {
-                    fullscreen_hidden = fs_now;
-                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
-                }
-
                 // Hold Alt for instant ghost click-through so you can click any element behind the pets.
                 let alt_now = is_alt_pressed();
-                if alt_now != ghost_mode {
+                let ghost_changed = alt_now != ghost_mode;
+                if ghost_changed {
                     ghost_mode = alt_now;
                     if let Some(ov) = overlays.get_mut(&OverlayKind::Character) {
                         ov.dispatch("pet:ghost", &Value::Bool(ghost_mode));
@@ -584,6 +579,14 @@ fn main() {
                         }
                     }
                 }
+
+                // Skip DPI/hit-test work completely when the mouse hasn't moved and ghost mode didn't toggle.
+                let cur_phys = cursor_physical();
+                let cursor_moved = cur_phys != last_cursor_phys;
+                if !cursor_moved && !ghost_changed && drag.is_none() {
+                    return;
+                }
+                last_cursor_phys = cur_phys;
 
                 let cur = cursor_dip();
                 let dragging_kind = drag.as_ref().map(|d| d.kind);
@@ -608,6 +611,13 @@ fn main() {
                 }
             }
             Event::UserEvent(UserEvent::Tick) => {
+                // Auto-hide only for fullscreen apps/games (checked at 400ms instead of 66Hz).
+                let fs_now = is_fullscreen_foreground();
+                if fs_now != fullscreen_hidden {
+                    fullscreen_hidden = fs_now;
+                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
+                }
+
                 // Reload config if modified externally
                 let cur_mtime = config_mtime(&paths.unified_config());
                 if cur_mtime != last_cfg_mtime {

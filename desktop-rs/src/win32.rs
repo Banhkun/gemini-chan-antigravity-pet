@@ -490,8 +490,21 @@ pub fn conversation_exists(conversation_id: &str) -> bool {
         || brain_dir.join(conversation_id).is_dir()
 }
 
-/// Looks up the human-readable conversation title from Antigravity's local summaries protobuf.
+/// Looks up the human-readable conversation title from Antigravity's local summaries protobuf,
+/// caching parsed titles in memory and only re-reading the file when its mtime changes.
 pub fn lookup_conversation_title(conversation_id: &str) -> Option<String> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    use std::time::SystemTime;
+
+    struct TitleCache {
+        mtime: Option<SystemTime>,
+        bytes: Vec<u8>,
+        titles: HashMap<String, Option<String>>,
+    }
+
+    static CACHE: OnceLock<Mutex<TitleCache>> = OnceLock::new();
+
     if conversation_id.len() < 8 {
         return None;
     }
@@ -500,29 +513,50 @@ pub fn lookup_conversation_title(conversation_id: &str) -> Option<String> {
         .join(".gemini")
         .join("antigravity")
         .join("agyhub_summaries_proto.pb");
-    let bytes = std::fs::read(&pb_path).ok()?;
+    let mtime = std::fs::metadata(&pb_path).ok()?.modified().ok();
+
+    let lock = CACHE.get_or_init(|| {
+        Mutex::new(TitleCache {
+            mtime: None,
+            bytes: Vec::new(),
+            titles: HashMap::new(),
+        })
+    });
+    let mut cache = lock.lock().ok()?;
+    if cache.mtime != mtime || cache.bytes.is_empty() {
+        cache.bytes = std::fs::read(&pb_path).unwrap_or_default();
+        cache.mtime = mtime;
+        cache.titles.clear();
+    }
+    if let Some(cached) = cache.titles.get(conversation_id) {
+        return cached.clone();
+    }
+
     let needle = conversation_id.as_bytes();
-    let pos = bytes.windows(needle.len()).position(|w| w == needle)?;
-    let start = pos + needle.len();
-    let end = (start + 32).min(bytes.len());
-    // Scan right after the UUID for protobuf string field tag 0x0A followed by length + UTF-8 title.
-    for i in start..end {
-        if bytes[i] == 0x0A && i + 2 < bytes.len() {
-            let len = bytes[i + 1] as usize;
-            if (2..=120).contains(&len) && i + 2 + len <= bytes.len() {
-                if let Ok(s) = std::str::from_utf8(&bytes[i + 2..i + 2 + len]) {
-                    let trimmed = s.trim();
-                    if !trimmed.is_empty()
-                        && !trimmed.starts_with("file://")
-                        && trimmed.chars().all(|c| !c.is_control())
-                    {
-                        return Some(trimmed.to_string());
+    let mut found = None;
+    if let Some(pos) = cache.bytes.windows(needle.len()).position(|w| w == needle) {
+        let start = pos + needle.len();
+        let end = (start + 32).min(cache.bytes.len());
+        for i in start..end {
+            if cache.bytes[i] == 0x0A && i + 2 < cache.bytes.len() {
+                let len = cache.bytes[i + 1] as usize;
+                if (2..=120).contains(&len) && i + 2 + len <= cache.bytes.len() {
+                    if let Ok(s) = std::str::from_utf8(&cache.bytes[i + 2..i + 2 + len]) {
+                        let trimmed = s.trim();
+                        if !trimmed.is_empty()
+                            && !trimmed.starts_with("file://")
+                            && trimmed.chars().all(|c| !c.is_control())
+                        {
+                            found = Some(trimmed.to_string());
+                            break;
+                        }
                     }
                 }
             }
         }
     }
-    None
+    cache.titles.insert(conversation_id.to_string(), found.clone());
+    found
 }
 
 struct EnumTarget {
