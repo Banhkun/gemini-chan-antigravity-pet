@@ -32,8 +32,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
     GUITHREADINFO, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_FRAMECHANGED,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOWNOACTIVATE,
-    WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    WS_EX_TRANSPARENT, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -153,6 +153,7 @@ pub fn configure_overlay_window(hwnd_raw: isize, skip_taskbar: bool, always_on_t
         ex |= WS_EX_LAYERED.0 | WS_EX_NOACTIVATE.0;
         if skip_taskbar {
             ex |= WS_EX_TOOLWINDOW.0;
+            ex &= !WS_EX_APPWINDOW.0;
         } else {
             ex &= !WS_EX_TOOLWINDOW.0;
         }

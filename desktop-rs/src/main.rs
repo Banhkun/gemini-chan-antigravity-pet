@@ -256,6 +256,7 @@ fn main() {
             .with_transparent(true)
             .with_resizable(false)
             .with_always_on_top(engine.config.always_on_top)
+            .with_skip_taskbar(!engine.config.show_dock_icon)
             .with_visible(false)
             .build(&event_loop)
             .expect("create overlay window");
