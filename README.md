@@ -104,25 +104,31 @@ The banner lets you copy the update command, open the release notes, or ignore t
 
 If Gemini-chan stays still on Windows, system **Animation effects** may be off (`prefers-reduced-motion: reduce`). In Gemini-chan’s sidebar, turn on **Settings → General → Ignore Reduced Motion** to enable WebM playback.
 
-## Desktop Floating Pet (Electron)
+## Desktop Floating Pet (`desktop-rs`)
 
-Use **Copy desktop install command** in the sidebar when Electron is missing. Paste the command into a terminal to install Electron in `~/.antigravity-gemini-chan/desktop-runtime/`. For a source checkout, run this from the repository root with Node.js 22.12 or later and npm.
+The native Rust + WebView2 desktop pet (`desktop-rs/target/release/gemini-chan-pet.exe`) replaces the heavier Electron runtime on Windows:
 
-```sh
-node scripts/setup-desktop.mjs
+```powershell
+cd desktop-rs
+cargo build --release
+.\target\release\gemini-chan-pet.exe
 ```
+
+*(If you still want the legacy Electron runtime on macOS/Linux, run `node scripts/setup-desktop.mjs` from the repository root with Node.js 22.12+ and npm.)*
 
 ### Controls & Shortcuts
 
 - Click **Desktop Pet** (**桌宠** in Chinese) in the Gemini-chan sidebar to pause or restore the desktop overlay. If only the rings are visible, the first click shows Gemini-chan alongside the rings.
-- Press **⌘⇧G** on macOS or **Ctrl+Shift+G** on Windows/Linux to toggle visibility while running, or use the system tray menu to hide, show, or quit.
-- A desktop pet launched from the sidebar exits automatically when Antigravity closes. For local development, run `npm install` inside `desktop/`. If the Electron binary is missing, run `node node_modules/electron/install.js`, then start with `npm start`.
-- The pet and both rings save independent positions in `unified-config.json` under the shared runtime directory. On Linux, use a composited X11 session or XWayland with a system tray.
+- Press **Ctrl+Shift+G** (or **⌘⇧G** on macOS) to toggle visibility while running, or use the system tray menu to hide, show, or quit.
+- Hold **Alt** for ghost click-through mode so you can click elements behind the pets.
+- Double-click any pet (main or companion) to jump directly to its Antigravity conversation; middle-click a companion to dismiss it.
+- Locking the screen (**Win + L**) or opening a fullscreen app automatically hides the pets and mutes all voices.
+- The pet and both rings save independent positions in `unified-config.json` under `%USERPROFILE%\.antigravity-gemini-chan\` (`~/.antigravity-gemini-chan/` on macOS/Linux).
 
 ### Display Modes & Dual Rings
 
-- Open **Settings → Desktop Display** or the desktop right-click menu to independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring** in any combination (including rings-only or sidebar-only mode). Enabling any desktop item starts Electron automatically; turning all three off exits it.
-- The first item in each overlay’s right-click menu hides that element only. **Hide Gemini-chan** leaves both enabled rings visible, including rings set to **Click to Show**. Use **Close All Desktop Windows** at the bottom of any right-click menu or the tray menu to exit Electron. The sidebar and desktop share settings via `unified-config.json`.
+- Open **Settings → Desktop Display** or the desktop right-click menu to independently toggle **Show Pet**, **Show Quota Ring**, and **Show Context Ring** in any combination (including rings-only or sidebar-only mode).
+- The first item in each overlay’s right-click menu hides that element only. **Hide Gemini-chan** leaves both enabled rings visible, including rings set to **Click to Show**. Use **Close All Desktop Windows** at the bottom of any right-click menu or the tray menu to exit. The sidebar and desktop share settings via `unified-config.json`.
 - Each ring starts docked beside Gemini-chan and follows her until you drag it. Drag either ring anywhere on the desktop. Choose **Reset Desktop Positions** from the right-click or system tray menu to restore the startup position and dock the rings again. **Settings → Layout Side** moves bubbles and docked rings to the other side. In the sidebar, click the status dropdown to pin any pose, and click **↺ Auto** anytime to resume following Antigravity.
 - Set either ring to **Click to Show** to toggle it with a headpat. When the pet is off, enabled rings stay visible. Gemini-chan can reach either horizontal edge at the default **Edge Inset** of zero. Increase **Edge Inset** to add space at the left and right edges. This gap scales with the desktop size. **Show Dock / Taskbar Icon** controls the app icon.
 
@@ -141,9 +147,11 @@ Both rings are 52 CSS pixels across at normal size. Each shows one main reading 
 - **Auto mode:** Install and enable the native plugin, then restart Antigravity so hooks keep poses synced even with the sidebar closed (without Antigravity, the desktop app still supports manual poses, headpats, and toys; both respect an absolute `GEMINI_CHAN_DATA_DIR`). In Auto, Gemini-chan brings out her holographic desk while coding, swipes floating panels during work, and waits 6–11 seconds between idle mini-actions (including **360° Spin** and **Wave Hi** under **Chill & Vibes**, each returning after its clip or 5.5 seconds).
 - **Local routines:** Morning starts at 06:00, daytime at 11:00, evening at 17:00, and late night at 22:00. Local time shapes idle actions and greetings. Work and manual poses keep priority.
 
-### Outfits & Custom Skin Packs
+### Outfits, Companion Pets & Voice Packs
 
-**Starlight Pajamas** is bundled out of the box—open **Outfit** in sidebar settings or the desktop menu to switch between **Auto** (wears pajamas automatically during late night from 22:00), **Default**, and **Starlight Pajamas**. To add your own custom skin pack, place its folder in `~/.antigravity-gemini-chan/packs/skins/` (or `packs/skins/` inside your custom data directory) and restart.
+- **Bundled pets & skins (`assets/skins/`):** **Starlight Pajamas** (auto-applies at 22:00), **LLMPET · Claude Ojou**, and **Big Blue Fish** are all bundled out of the box. Open **Outfit** in sidebar settings or the desktop menu to switch between **Auto**, **Default**, or any bundled skin. When multiple Antigravity sessions are active, up to 2 companion pets appear beside the main pet.
+- **Per-pet voice packs (`assets/voices/`):** Configured in `assets/voices/voices.json` — **Gemini-chan** uses Oyu (95 clips), **LLMPET · Claude Ojou** uses Nyasuke (39 clips), and **Big Blue Fish** uses Japanese Voice Pack Vol. 1 (150 clips), with non-repeating shuffle-bag cycling per state and layered volume (`100%` / `50%` / `25%` of **Sound Volume**).
+- **Custom packs:** Place additional skin folders in `~/.antigravity-gemini-chan/packs/skins/` (or `packs/skins/` inside your custom data directory) and restart.
 
 ## Animation States
 
@@ -202,7 +210,6 @@ The project stays focused on being a lightweight WebM companion—it will not ta
 
 ## Roadmap
 
-- **Local voice lines:** Optional pre-recorded short clips with independent volume, cooldowns, and custom voice packs.
 - **More WebM animations:** Expanded daily-life, idle, emotional, and quota-tier poses.
 
 ## Adding Your Own Quotes
