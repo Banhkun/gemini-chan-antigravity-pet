@@ -34,7 +34,7 @@ use wry::WebViewBuilderExtWindows;
 use crate::assets::{CharacterPack, APP_ORIGIN};
 use crate::config::{
     now_ms, patch_unified_config, read_unified_config, reset_desktop_positions, write_json,
-    PointI64, RuntimePaths, DESKTOP_SCALES,
+    PointI64, RuntimePaths, DESKTOP_SCALES, SFX_VOLUMES,
 };
 use crate::hit_test::{hits_interactive_region, HitRect};
 use crate::layout::{
@@ -896,6 +896,21 @@ fn main() {
                         let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
                         engine.tick(pet_vis, false, true);
                         broadcast_state(&engine, &overlays);
+                    }
+                } else if let Some(idx_s) = id.strip_prefix("volume:") {
+                    if let Ok(idx) = idx_s.parse::<usize>() {
+                        if let Some(&vol) = SFX_VOLUMES.get(idx) {
+                            let mut patch = Map::new();
+                            patch.insert("sfxVolume".into(), json!(vol));
+                            if !engine.config.sfx_enabled {
+                                patch.insert("sfxEnabled".into(), Value::Bool(true));
+                            }
+                            patch_unified_config(&paths, patch);
+                            engine.config = read_unified_config(&paths);
+                            last_cfg_mtime = config_mtime(&paths.unified_config());
+                            broadcast_state(&engine, &overlays);
+                            play_sound(&engine, &overlays, "pet");
+                        }
                     }
                 } else if let Some(idx_s) = id.strip_prefix("scale:") {
                     if let Ok(idx) = idx_s.parse::<usize>() {

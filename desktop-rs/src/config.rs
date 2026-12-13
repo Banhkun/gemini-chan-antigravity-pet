@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const DESKTOP_SCALES: [f64; 5] = [0.6, 0.8, 1.0, 1.2, 1.4];
+pub const SFX_VOLUMES: [f64; 6] = [0.1, 0.25, 0.5, 0.7, 0.85, 1.0];
 
 pub fn now_ms() -> i64 {
     SystemTime::now()
@@ -27,6 +28,7 @@ pub struct UnifiedConfig {
     pub show_quota_ring: bool,
     pub show_context_ring: bool,
     pub sfx_enabled: bool,
+    pub sfx_volume: f64,
     pub show_bubble: bool,
     pub quiet_bubbles: bool,
     pub always_on_top: bool,
@@ -58,6 +60,7 @@ impl Default for UnifiedConfig {
             show_quota_ring: true,
             show_context_ring: true,
             sfx_enabled: false,
+            sfx_volume: 0.7,
             show_bubble: true,
             quiet_bubbles: true,
             always_on_top: true,
@@ -234,6 +237,11 @@ pub fn read_unified_config(paths: &RuntimePaths) -> UnifiedConfig {
     cfg.show_quota_ring = get_bool("showQuotaRing", cfg.show_quota_ring);
     cfg.show_context_ring = get_bool("showContextRing", cfg.show_context_ring);
     cfg.sfx_enabled = get_bool("sfxEnabled", cfg.sfx_enabled);
+    if let Some(vol) = map.get("sfxVolume").and_then(Value::as_f64) {
+        if vol.is_finite() {
+            cfg.sfx_volume = vol.clamp(0.0, 1.0);
+        }
+    }
     cfg.show_bubble = get_bool("showBubble", cfg.show_bubble);
     cfg.quiet_bubbles = get_bool("quietBubbles", cfg.quiet_bubbles);
     cfg.always_on_top = get_bool("alwaysOnTop", cfg.always_on_top);

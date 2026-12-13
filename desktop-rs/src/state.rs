@@ -1964,6 +1964,7 @@ impl PetEngine {
             "showQuotaRing": self.config.show_quota_ring,
             "language": self.config.language,
             "sfxEnabled": self.config.sfx_enabled,
+            "sfxVolume": self.config.sfx_volume,
             "ignoreReducedMotion": self.config.ignore_reduced_motion,
             "patCount": self.pat_count,
             "sleepyTapCount": self.sleepy_tap_count,

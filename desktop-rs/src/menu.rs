@@ -1,6 +1,6 @@
 use muda::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 
-use crate::config::DESKTOP_SCALES;
+use crate::config::{DESKTOP_SCALES, SFX_VOLUMES};
 use crate::i18n::{t, LANGUAGES};
 use crate::state::PetEngine;
 
@@ -206,6 +206,18 @@ pub fn build_context_menu(
         cfg.sfx_enabled,
         None,
     ));
+    let vol_sub = Submenu::new(t(lang, "Sound Volume"), true);
+    for (idx, vol) in SFX_VOLUMES.iter().enumerate() {
+        let pct = (*vol * 100.0).round() as i64;
+        let _ = vol_sub.append(&CheckMenuItem::with_id(
+            format!("volume:{idx}"),
+            format!("{pct}%"),
+            true,
+            (cfg.sfx_volume - *vol).abs() < 1e-3,
+            None,
+        ));
+    }
+    let _ = menu.append(&vol_sub);
     let _ = menu.append(&CheckMenuItem::with_id(
         "bool:ignoreReducedMotion",
         t(lang, "Ignore Reduced Motion"),

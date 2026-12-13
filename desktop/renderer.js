@@ -103,7 +103,7 @@ function playVoice(action, force = false) {
       voices: action.voices,
       force,
       urgent,
-      volume: 0.7
+      volume: 1.0
     });
     return;
   }
@@ -117,7 +117,8 @@ function playVoice(action, force = false) {
   const url = action.voices[Math.floor(Math.random() * action.voices.length)];
   try {
     const audio = new Audio(url);
-    audio.volume = 0.7;
+    const v = Number(state?.sfxVolume);
+    audio.volume = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.7;
     activeVoice = audio;
     audio.addEventListener('ended', () => { if (activeVoice === audio) activeVoice = null; }, { once: true });
     audio.play().catch(() => {});
