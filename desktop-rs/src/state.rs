@@ -66,6 +66,18 @@ fn work_pool(phase: &str) -> &'static [&'static str] {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPetSlot {
+    pub conversation_id: String,
+    pub label: String,
+    pub state: String,
+    pub action: ResolvedAction,
+    pub is_busy: bool,
+    pub is_error: bool,
+    pub is_focused: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QuotaPool {
@@ -816,6 +828,7 @@ pub struct Snapshot {
     pub recovering: bool,
     pub context: Option<Value>,
     pub busy_session_count: usize,
+    pub session_entries: Vec<(String, String, bool, bool, bool)>, // (id, state, is_busy, is_error, is_focused)
 }
 
 pub struct AntigravityAdapter {
@@ -927,9 +940,12 @@ impl AntigravityAdapter {
         !self.finished_hook_oneshots.contains_key(&tok)
     }
 
-    fn read_sessions(&self, now: i64) -> (Option<Value>, usize) {
+    fn read_sessions(
+        &self,
+        now: i64,
+    ) -> (Option<Value>, usize, Vec<(String, String, bool, bool, bool)>) {
         let Some(stored) = read_json(&self.paths.hook_state()) else {
-            return (None, 0);
+            return (None, 0, Vec::new());
         };
         let mut sessions: Vec<(String, Value)> = Vec::new();
         if let Some(map) = stored.get("sessions").and_then(Value::as_object) {
@@ -951,7 +967,7 @@ impl AntigravityAdapter {
             }
         }
         if sessions.is_empty() {
-            return (None, 0);
+            return (None, 0, Vec::new());
         }
         // Sort newest-first so ties always pick the most recently active session.
         sessions.sort_by(|a, b| {
@@ -966,6 +982,43 @@ impl AntigravityAdapter {
             .count();
 
         let focused_id = self.read_active_conversation(now);
+
+        // Build per-session roster entries (up to 5 concurrent named sessions)
+        let mut entries: Vec<(String, String, bool, bool, bool)> = Vec::new();
+        for (id, s) in &sessions {
+            if id.is_empty() {
+                continue;
+            }
+            let is_err = s
+                .get("errorUntil")
+                .and_then(Value::as_i64)
+                .map_or(false, |e| e > now);
+            let work = Self::hook_leased_work(s, now);
+            let is_busy = work.is_some();
+            let oneshot = if self.hook_has_unconsumed_oneshot(s, now) {
+                s.get("state").and_then(Value::as_str).map(String::from)
+            } else {
+                None
+            };
+            let updated = s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+            let st = if is_err {
+                "error".to_string()
+            } else if let Some(os) = oneshot {
+                os
+            } else if let Some(w) = work {
+                w.to_string()
+            } else if now - updated >= NAP_AFTER_MS {
+                "sleeping".to_string()
+            } else {
+                "idle".to_string()
+            };
+            let is_focused = focused_id.as_deref() == Some(id.as_str());
+            entries.push((id.clone(), st, is_busy, is_err, is_focused));
+            if entries.len() >= 5 {
+                break;
+            }
+        }
+
         let is_active_session = |s: &Value| {
             s.get("errorUntil")
                 .and_then(Value::as_i64)
@@ -978,7 +1031,7 @@ impl AntigravityAdapter {
         if let Some(ref fid) = focused_id {
             if let Some((_, s)) = sessions.iter().find(|(id, _)| id == fid) {
                 if is_active_session(s) {
-                    return (Some(s.clone()), busy_count);
+                    return (Some(s.clone()), busy_count, entries);
                 }
             }
         }
@@ -988,27 +1041,31 @@ impl AntigravityAdapter {
                 .and_then(Value::as_i64)
                 .map_or(false, |e| e > now)
         }) {
-            return (Some(s.clone()), busy_count);
+            return (Some(s.clone()), busy_count, entries);
         }
         if let Some((_, s)) = sessions
             .iter()
             .find(|(_, s)| Self::hook_leased_work(s, now).is_some())
         {
-            return (Some(s.clone()), busy_count);
+            return (Some(s.clone()), busy_count, entries);
         }
         if let Some((_, s)) = sessions
             .iter()
             .find(|(_, s)| self.hook_has_unconsumed_oneshot(s, now))
         {
-            return (Some(s.clone()), busy_count);
+            return (Some(s.clone()), busy_count, entries);
         }
         // 3. Fall back to focused conversation or most recently updated session.
         if let Some(ref fid) = focused_id {
             if let Some((_, s)) = sessions.iter().find(|(id, _)| id == fid) {
-                return (Some(s.clone()), busy_count);
+                return (Some(s.clone()), busy_count, entries);
             }
         }
-        (sessions.into_iter().next().map(|(_, s)| s), busy_count)
+        (
+            sessions.into_iter().next().map(|(_, s)| s),
+            busy_count,
+            entries,
+        )
     }
 
     fn read_quota_pools(&self, now: i64) -> (Vec<QuotaPool>, Option<i64>, Option<Value>) {
@@ -1072,7 +1129,7 @@ impl AntigravityAdapter {
         self.finished_hook_oneshots.retain(|_, until| *until > now);
         self.offered_hook_oneshots.retain(|_, until| *until > now);
 
-        let (hook, busy_session_count) = self.read_sessions(now);
+        let (hook, busy_session_count, session_entries) = self.read_sessions(now);
         let conversation_id = hook
             .as_ref()
             .and_then(|h| h.get("conversationId"))
@@ -1226,6 +1283,7 @@ impl AntigravityAdapter {
                 None
             },
             busy_session_count,
+            session_entries,
         }
     }
 }
@@ -1774,8 +1832,34 @@ impl PetEngine {
             None
         };
 
+        let session_slots: Vec<SessionPetSlot> = snap
+            .session_entries
+            .iter()
+            .map(|(cid, st, is_busy, is_error, is_focused)| {
+                let act = self
+                    .assets
+                    .actions
+                    .iter()
+                    .find(|a| a.id == *st)
+                    .or_else(|| self.assets.actions.iter().find(|a| a.id == "idle"))
+                    .unwrap_or(&self.assets.actions[0])
+                    .clone();
+                let short_label = cid.chars().take(8).collect::<String>();
+                SessionPetSlot {
+                    conversation_id: cid.clone(),
+                    label: short_label,
+                    state: st.clone(),
+                    action: act,
+                    is_busy: *is_busy,
+                    is_error: *is_error,
+                    is_focused: *is_focused,
+                }
+            })
+            .collect();
+
         let next_json = json!({
             "action": action,
+            "sessions": session_slots,
             "activeSkinId": self.assets.active_skin_id,
             "availableSkins": self.assets.available_skins,
             "fallbackFrame": self.assets.fallback_frame,
@@ -1874,8 +1958,15 @@ impl PetEngine {
                 "showPet".into(),
                 Value::Bool(kind == "character" && self.config.show_pet),
             );
-            obj.insert("showQuotaRing".into(), Value::Bool(false));
-            obj.insert("showContext".into(), Value::Bool(false));
+            // Compact mini rings live inside the character overlay!
+            obj.insert(
+                "showQuotaRing".into(),
+                Value::Bool(kind == "character" && self.config.show_quota_ring),
+            );
+            obj.insert(
+                "showContext".into(),
+                Value::Bool(kind == "character" && self.config.show_context_ring),
+            );
             obj.insert("showCompactionOnPet".into(), Value::Bool(kind == "character"));
             obj.insert("hasClickRings".into(), Value::Bool(false));
         }

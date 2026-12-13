@@ -47,8 +47,8 @@ use crate::protocol::{handle_petapp_request, SkinRouteMap};
 use crate::state::{PetEngine, QuotePayload};
 use crate::win32::{
     acquire_single_instance, configure_overlay_window, cursor_dip, cursor_physical,
-    display_nearest_dip, hide_window, is_antigravity_in_view, primary_display, set_always_on_top,
-    set_click_through, set_window_bounds_dip, show_inactive, ScreenPoint,
+    display_nearest_dip, hide_window, is_antigravity_in_view, jump_to_session, primary_display,
+    set_always_on_top, set_click_through, set_window_bounds_dip, show_inactive, ScreenPoint,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -769,6 +769,8 @@ fn main() {
                 } else if let Some(bool_key) = id.strip_prefix("bool:") {
                     let cur_val = match bool_key {
                         "showPet" => engine.config.show_pet,
+                        "showQuotaRing" => engine.config.show_quota_ring,
+                        "showContextRing" => engine.config.show_context_ring,
                         "showDockIcon" => engine.config.show_dock_icon,
                         "alwaysOnTop" => engine.config.always_on_top,
                         "quietBubbles" => engine.config.quiet_bubbles,
@@ -922,6 +924,11 @@ fn main() {
                         }
                         if let Some(s) = sound {
                             play_sound(&engine, &overlays, s);
+                        }
+                    }
+                    "pet:jump-session" => {
+                        if let Some(cid) = msg.payload.as_str() {
+                            jump_to_session(cid);
                         }
                     }
                     "pet:one-shot-ended" => {

@@ -114,6 +114,20 @@ pub fn build_context_menu(engine: &PetEngine, kind: Option<&str>, overlay_hidden
         cfg.show_pet,
         None,
     ));
+    let _ = menu.append(&CheckMenuItem::with_id(
+        "bool:showQuotaRing",
+        t(lang, "Show Quota Ring"),
+        true,
+        cfg.show_quota_ring,
+        None,
+    ));
+    let _ = menu.append(&CheckMenuItem::with_id(
+        "bool:showContextRing",
+        t(lang, "Show Context Ring"),
+        true,
+        cfg.show_context_ring,
+        None,
+    ));
 
     let _ = menu.append(&CheckMenuItem::with_id(
         "bool:showDockIcon",

@@ -289,3 +289,22 @@ pub fn is_antigravity_in_view() -> bool {
         exe == "antigravity.exe"
     }
 }
+
+/// Opens the given conversation in Antigravity via its registered `antigravity://` protocol.
+pub fn jump_to_session(conversation_id: &str) {
+    if conversation_id.is_empty()
+        || conversation_id.len() > 128
+        || !conversation_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return;
+    }
+    let url = format!("antigravity://conversation/{conversation_id}");
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let _ = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &url])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+}
