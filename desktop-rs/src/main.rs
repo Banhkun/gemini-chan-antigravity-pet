@@ -375,6 +375,7 @@ fn main() {
     let mut drag: Option<DragState> = None;
     let mut last_report_kind: Option<OverlayKind> = None;
     let mut last_cfg_mtime = config_mtime(&paths.unified_config());
+    let mut last_busy_count: usize = 0;
     let mut active_popup_menu: Option<Menu> = None;
 
     let place_all = |engine: &mut PetEngine,
@@ -641,6 +642,17 @@ fn main() {
                     .as_ref()
                     .map_or(false, |d| d.kind == OverlayKind::Character && d.moving);
                 let fx = engine.tick(pet_vis, drag_char, false);
+                if fx.busy_session_count != last_busy_count {
+                    last_busy_count = fx.busy_session_count;
+                    if let Some(ref t) = tray {
+                        let tip = if last_busy_count > 1 {
+                            format!("Gemini-chan · {last_busy_count} active sessions")
+                        } else {
+                            "Gemini-chan".to_string()
+                        };
+                        let _ = t.set_tooltip(Some(tip));
+                    }
+                }
                 if fx.state_changed {
                     broadcast_state(&engine, &overlays);
                 }

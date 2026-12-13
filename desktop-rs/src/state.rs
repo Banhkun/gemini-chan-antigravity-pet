@@ -815,6 +815,7 @@ pub struct Snapshot {
     pub quota_low: bool,
     pub recovering: bool,
     pub context: Option<Value>,
+    pub busy_session_count: usize,
 }
 
 pub struct AntigravityAdapter {
@@ -862,44 +863,152 @@ impl AntigravityAdapter {
         write_json(&self.paths.quota_refresh(), &payload);
     }
 
-    fn read_hook(&self, now: i64) -> Option<Value> {
-        let stored = read_json(&self.paths.hook_state())?;
-        let sessions = stored.get("sessions").and_then(Value::as_object);
-        let latest_id = stored
-            .get("latestConversationId")
-            .or_else(|| stored.get("conversationId"))
-            .and_then(Value::as_str);
+    fn read_active_conversation(&self, now: i64) -> Option<String> {
+        let active = read_json(&self.paths.active_conversation())?;
+        let updated = active.get("updatedAt").and_then(Value::as_i64)?;
+        let activated = active.get("activatedAt").and_then(Value::as_i64)?;
+        let age = now - updated;
+        if activated <= 0 || age < 0 || age >= 5_000 {
+            return None;
+        }
+        active
+            .get("conversationId")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+    }
 
-        if let Some(map) = sessions {
-            if let Some(id) = latest_id {
-                if let Some(s) = map.get(id) {
-                    if s.get("updatedAt")
-                        .and_then(Value::as_i64)
-                        .map_or(false, |t| now - t < 30 * 60_000)
-                    {
-                        return Some(s.clone());
-                    }
+    fn hook_leased_work(h: &Value, now: i64) -> Option<&'static str> {
+        let updated = h.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+        let event = h.get("event").and_then(Value::as_str);
+        if event == Some("Stop") {
+            return None;
+        }
+        let state_str = h
+            .get("resumeState")
+            .or_else(|| h.get("state"))
+            .and_then(Value::as_str)?;
+        let phase = match state_str {
+            "running" => "wrench",
+            "thinking" => "thinking",
+            "coding" => "coding",
+            "wrench" => "wrench",
+            "reading" => "reading",
+            "searching" => "searching",
+            "holo_desk" => "holo_desk",
+            "holo_panels" => "holo_panels",
+            _ => return None,
+        };
+        let lease = if phase == "wrench" {
+            TERMINAL_WORK_LEASE_MS
+        } else {
+            WORK_LEASE_MS
+        };
+        (now - updated < lease).then_some(phase)
+    }
+
+    fn hook_has_unconsumed_oneshot(&self, h: &Value, now: i64) -> bool {
+        let until = h.get("until").and_then(Value::as_i64).unwrap_or(0);
+        if until <= now {
+            return false;
+        }
+        let Some(st) = h.get("state").and_then(Value::as_str) else {
+            return false;
+        };
+        if !matches!(st, "wave" | "spin" | "done" | "proud") {
+            return false;
+        }
+        let updated = h.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+        let tok = h
+            .get("eventId")
+            .and_then(Value::as_str)
+            .map(String::from)
+            .unwrap_or_else(|| format!("{st}:{updated}"));
+        !self.finished_hook_oneshots.contains_key(&tok)
+    }
+
+    fn read_sessions(&self, now: i64) -> (Option<Value>, usize) {
+        let Some(stored) = read_json(&self.paths.hook_state()) else {
+            return (None, 0);
+        };
+        let mut sessions: Vec<(String, Value)> = Vec::new();
+        if let Some(map) = stored.get("sessions").and_then(Value::as_object) {
+            for (id, s) in map {
+                let updated = s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+                if now - updated < 30 * 60_000 {
+                    sessions.push((id.clone(), s.clone()));
                 }
             }
-            return map
-                .values()
-                .filter(|s| {
-                    s.get("updatedAt")
-                        .and_then(Value::as_i64)
-                        .map_or(false, |t| now - t < 30 * 60_000)
-                })
-                .max_by_key(|s| s.get("updatedAt").and_then(Value::as_i64).unwrap_or(0))
-                .cloned();
-        }
-        if stored
-            .get("updatedAt")
-            .and_then(Value::as_i64)
-            .map_or(false, |t| now - t < 30 * 60_000)
-        {
-            Some(stored)
         } else {
-            None
+            let updated = stored.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+            if now - updated < 30 * 60_000 {
+                let id = stored
+                    .get("conversationId")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                sessions.push((id, stored.clone()));
+            }
         }
+        if sessions.is_empty() {
+            return (None, 0);
+        }
+        // Sort newest-first so ties always pick the most recently active session.
+        sessions.sort_by(|a, b| {
+            let ta = a.1.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+            let tb = b.1.get("updatedAt").and_then(Value::as_i64).unwrap_or(0);
+            tb.cmp(&ta)
+        });
+
+        let busy_count = sessions
+            .iter()
+            .filter(|(_, s)| Self::hook_leased_work(s, now).is_some())
+            .count();
+
+        let focused_id = self.read_active_conversation(now);
+        let is_active_session = |s: &Value| {
+            s.get("errorUntil")
+                .and_then(Value::as_i64)
+                .map_or(false, |e| e > now)
+                || Self::hook_leased_work(s, now).is_some()
+                || self.hook_has_unconsumed_oneshot(s, now)
+        };
+
+        // 1. If the focused conversation is actively working/erroring/celebrating, show it.
+        if let Some(ref fid) = focused_id {
+            if let Some((_, s)) = sessions.iter().find(|(id, _)| id == fid) {
+                if is_active_session(s) {
+                    return (Some(s.clone()), busy_count);
+                }
+            }
+        }
+        // 2. Otherwise aggregate across all concurrent sessions: error > busy work > one-shot.
+        if let Some((_, s)) = sessions.iter().find(|(_, s)| {
+            s.get("errorUntil")
+                .and_then(Value::as_i64)
+                .map_or(false, |e| e > now)
+        }) {
+            return (Some(s.clone()), busy_count);
+        }
+        if let Some((_, s)) = sessions
+            .iter()
+            .find(|(_, s)| Self::hook_leased_work(s, now).is_some())
+        {
+            return (Some(s.clone()), busy_count);
+        }
+        if let Some((_, s)) = sessions
+            .iter()
+            .find(|(_, s)| self.hook_has_unconsumed_oneshot(s, now))
+        {
+            return (Some(s.clone()), busy_count);
+        }
+        // 3. Fall back to focused conversation or most recently updated session.
+        if let Some(ref fid) = focused_id {
+            if let Some((_, s)) = sessions.iter().find(|(id, _)| id == fid) {
+                return (Some(s.clone()), busy_count);
+            }
+        }
+        (sessions.into_iter().next().map(|(_, s)| s), busy_count)
     }
 
     fn read_quota_pools(&self, now: i64) -> (Vec<QuotaPool>, Option<i64>, Option<Value>) {
@@ -963,17 +1072,22 @@ impl AntigravityAdapter {
         self.finished_hook_oneshots.retain(|_, until| *until > now);
         self.offered_hook_oneshots.retain(|_, until| *until > now);
 
-        let hook = self.read_hook(now);
+        let (hook, busy_session_count) = self.read_sessions(now);
         let conversation_id = hook
             .as_ref()
             .and_then(|h| h.get("conversationId"))
             .and_then(Value::as_str)
             .map(String::from);
 
+        let hook_work = hook.as_ref().and_then(|h| Self::hook_leased_work(h, now));
+
         if conversation_id != self.previous_conversation {
             self.previous_conversation = conversation_id.clone();
-            self.last_work_at = 0;
-            self.pose_scheduler.reset();
+            // Only reset pose rotation if we aren't actively transitioning between concurrent busy sessions.
+            if busy_session_count <= 1 && hook_work.is_none() {
+                self.last_work_at = 0;
+                self.pose_scheduler.reset();
+            }
         }
 
         let hook_updated = hook
@@ -981,31 +1095,6 @@ impl AntigravityAdapter {
             .and_then(|h| h.get("updatedAt"))
             .and_then(Value::as_i64)
             .unwrap_or(0);
-        let hook_state_str = hook
-            .as_ref()
-            .and_then(|h| h.get("resumeState").or_else(|| h.get("state")))
-            .and_then(Value::as_str);
-        let hook_event = hook
-            .as_ref()
-            .and_then(|h| h.get("event"))
-            .and_then(Value::as_str);
-        let hook_work = if hook_event != Some("Stop") {
-            let phase = match hook_state_str {
-                Some("running") => Some("wrench"),
-                Some(s) if is_work_phase(s) => Some(s),
-                _ => None,
-            };
-            phase.filter(|p| {
-                let lease = if *p == "wrench" {
-                    TERMINAL_WORK_LEASE_MS
-                } else {
-                    WORK_LEASE_MS
-                };
-                now - hook_updated < lease
-            })
-        } else {
-            None
-        };
 
         let hook_until = hook
             .as_ref()
@@ -1136,6 +1225,7 @@ impl AntigravityAdapter {
             } else {
                 None
             },
+            busy_session_count,
         }
     }
 }
@@ -1173,6 +1263,7 @@ pub struct TickEffects {
     pub state_changed: bool,
     pub quote: Option<QuotePayload>,
     pub sound: Option<&'static str>,
+    pub busy_session_count: usize,
 }
 
 impl PetEngine {
@@ -1769,6 +1860,7 @@ impl PetEngine {
             state_changed,
             quote: emitted_quote,
             sound: None,
+            busy_session_count: snap.busy_session_count,
         }
     }
 
