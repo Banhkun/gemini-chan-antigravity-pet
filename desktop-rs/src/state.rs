@@ -1888,7 +1888,8 @@ impl PetEngine {
                 let skin_id = &all_skins[(hash as usize) % all_skins.len()];
                 let act = self.character.resolve_action_for_skin(skin_id, st);
                 let pet_name = self.character.skin_display_name(skin_id);
-                let short_label = cid.chars().take(8).collect::<String>();
+                let short_label = crate::win32::lookup_conversation_title(cid)
+                    .unwrap_or_else(|| cid.chars().take(8).collect::<String>());
                 SessionPetSlot {
                     conversation_id: cid.clone(),
                     label: short_label,

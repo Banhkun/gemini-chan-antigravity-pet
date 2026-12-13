@@ -2,7 +2,8 @@
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::{
-    CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, HWND, POINT, RECT,
+    CloseHandle, GetLastError, BOOL, ERROR_ALREADY_EXISTS, HANDLE, HGLOBAL, HWND, LPARAM, POINT,
+    RECT,
 };
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMNCRP_DISABLED, DWMWA_BORDER_COLOR, DWMWA_NCRENDERING_POLICY,
@@ -11,15 +12,24 @@ use windows::Win32::Graphics::Dwm::{
 use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
 };
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+};
+use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Threading::{
     CreateMutexW, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
+    VK_CONTROL, VK_K, VK_RETURN, VK_V,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, IsIconic,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST,
-    HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE,
+    EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE,
     SW_SHOWNOACTIVATE, WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_EX_LAYERED, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
@@ -248,22 +258,11 @@ pub fn hide_window(hwnd_raw: isize) {
     }
 }
 
-/// Returns true when Antigravity is the active foreground window (open and on top),
-/// or when our own process owns the foreground (e.g. while a right-click context menu is open).
-pub fn is_antigravity_in_view() -> bool {
+fn is_antigravity_pid(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
     unsafe {
-        let hwnd = GetForegroundWindow();
-        if hwnd.0.is_null() || IsIconic(hwnd).as_bool() {
-            return false;
-        }
-        let mut pid: u32 = 0;
-        let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == 0 {
-            return false;
-        }
-        if pid == std::process::id() {
-            return true;
-        }
         let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
             return false;
         };
@@ -290,21 +289,202 @@ pub fn is_antigravity_in_view() -> bool {
     }
 }
 
-/// Opens the given conversation in Antigravity via its registered `antigravity://` protocol.
-pub fn jump_to_session(conversation_id: &str) {
-    if conversation_id.is_empty()
-        || conversation_id.len() > 128
-        || !conversation_id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return;
+/// Returns true when Antigravity is the active foreground window (open and on top),
+/// or when our own process owns the foreground (e.g. while a right-click context menu is open).
+pub fn is_antigravity_in_view() -> bool {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() || IsIconic(hwnd).as_bool() {
+            return false;
+        }
+        let mut pid: u32 = 0;
+        let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == std::process::id() {
+            return true;
+        }
+        is_antigravity_pid(pid)
     }
-    let url = format!("antigravity://conversation/{conversation_id}");
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let _ = std::process::Command::new("cmd")
-        .args(["/C", "start", "", &url])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
+}
+
+/// Looks up the human-readable conversation title from Antigravity's local summaries protobuf.
+pub fn lookup_conversation_title(conversation_id: &str) -> Option<String> {
+    if conversation_id.len() < 8 {
+        return None;
+    }
+    let home = dirs::home_dir()?;
+    let pb_path = home
+        .join(".gemini")
+        .join("antigravity")
+        .join("agyhub_summaries_proto.pb");
+    let bytes = std::fs::read(&pb_path).ok()?;
+    let needle = conversation_id.as_bytes();
+    let pos = bytes.windows(needle.len()).position(|w| w == needle)?;
+    let start = pos + needle.len();
+    let end = (start + 32).min(bytes.len());
+    // Scan right after the UUID for protobuf string field tag 0x0A followed by length + UTF-8 title.
+    for i in start..end {
+        if bytes[i] == 0x0A && i + 2 < bytes.len() {
+            let len = bytes[i + 1] as usize;
+            if (2..=120).contains(&len) && i + 2 + len <= bytes.len() {
+                if let Ok(s) = std::str::from_utf8(&bytes[i + 2..i + 2 + len]) {
+                    let trimmed = s.trim();
+                    if !trimmed.is_empty()
+                        && !trimmed.starts_with("file://")
+                        && trimmed.chars().all(|c| !c.is_control())
+                    {
+                        return Some(trimmed.to_string());
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+struct EnumTarget {
+    windows: Vec<(isize, String)>,
+}
+
+unsafe extern "system" fn enum_agy_windows(hwnd: HWND, lparam: LPARAM) -> BOOL {
+    if !IsWindowVisible(hwnd).as_bool() {
+        return BOOL(1);
+    }
+    let mut pid: u32 = 0;
+    let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    if !is_antigravity_pid(pid) {
+        return BOOL(1);
+    }
+    let mut title_buf = [0u16; 512];
+    let len = GetWindowTextW(hwnd, &mut title_buf);
+    if len > 0 {
+        let title = String::from_utf16_lossy(&title_buf[..len as usize]);
+        let list = &mut *(lparam.0 as *mut EnumTarget);
+        list.windows.push((hwnd.0 as isize, title));
+    }
+    BOOL(1)
+}
+
+fn find_antigravity_windows() -> Vec<(isize, String)> {
+    let mut target = EnumTarget {
+        windows: Vec::new(),
+    };
+    unsafe {
+        let _ = EnumWindows(
+            Some(enum_agy_windows),
+            LPARAM(&mut target as *mut EnumTarget as isize),
+        );
+    }
+    target.windows
+}
+
+fn focus_hwnd(hwnd_raw: isize) {
+    let hwnd = HWND(hwnd_raw as *mut _);
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(hwnd);
+    }
+}
+
+fn set_clipboard_text(text: &str) -> bool {
+    const CF_UNICODETEXT: u32 = 13;
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let byte_len = wide.len() * std::mem::size_of::<u16>();
+    unsafe {
+        if OpenClipboard(HWND::default()).is_err() {
+            return false;
+        }
+        let _ = EmptyClipboard();
+        let Ok(hmem) = GlobalAlloc(GMEM_MOVEABLE, byte_len) else {
+            let _ = CloseClipboard();
+            return false;
+        };
+        let ptr = GlobalLock(hmem) as *mut u16;
+        if !ptr.is_null() {
+            std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
+            let _ = GlobalUnlock(hmem);
+            let _ = SetClipboardData(CF_UNICODETEXT, HANDLE(hmem.0));
+        }
+        let _ = CloseClipboard();
+        true
+    }
+}
+
+fn key_input(vk: VIRTUAL_KEY, key_up: bool) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: 0,
+                dwFlags: if key_up {
+                    KEYEVENTF_KEYUP
+                } else {
+                    Default::default()
+                },
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    }
+}
+
+fn send_ctrl_key(vk: VIRTUAL_KEY) {
+    let inputs = [
+        key_input(VK_CONTROL, false),
+        key_input(vk, false),
+        key_input(vk, true),
+        key_input(VK_CONTROL, true),
+    ];
+    unsafe {
+        let _ = SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+fn send_key(vk: VIRTUAL_KEY) {
+    let inputs = [key_input(vk, false), key_input(vk, true)];
+    unsafe {
+        let _ = SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+/// Navigates to the given conversation:
+/// 1. If a separate Antigravity window has a matching title, focuses that window directly.
+/// 2. Otherwise focuses the main Antigravity window, copies the title, and triggers Ctrl+K -> Ctrl+V -> Enter.
+pub fn jump_to_session(conversation_id: &str) -> Option<String> {
+    let title = lookup_conversation_title(conversation_id);
+    let agy_windows = find_antigravity_windows();
+    if agy_windows.is_empty() {
+        return title;
+    }
+
+    // 1. Multi-window direct match
+    if let Some(ref t) = title {
+        let needle = t.to_ascii_lowercase();
+        let short_needle: String = needle.chars().take(18).collect();
+        if let Some((hwnd, _)) = agy_windows.iter().find(|(_, win_title)| {
+            let wt = win_title.to_ascii_lowercase();
+            wt.contains(&needle) || (!short_needle.is_empty() && wt.contains(&short_needle))
+        }) {
+            focus_hwnd(*hwnd);
+            return title;
+        }
+    }
+
+    // 2. Single-window quick-switcher jump (focus Antigravity -> Ctrl+K -> paste title -> Enter)
+    let target_hwnd = agy_windows[0].0;
+    let query = title.clone().unwrap_or_else(|| conversation_id.to_string());
+    std::thread::spawn(move || {
+        focus_hwnd(target_hwnd);
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        if set_clipboard_text(&query) {
+            send_ctrl_key(VK_K);
+            std::thread::sleep(std::time::Duration::from_millis(160));
+            send_ctrl_key(VK_V);
+            std::thread::sleep(std::time::Duration::from_millis(180));
+            send_key(VK_RETURN);
+        }
+    });
+    title
 }

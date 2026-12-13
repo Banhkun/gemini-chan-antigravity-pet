@@ -228,7 +228,7 @@
         companionSlots.set(s.conversationId, slot);
       }
       const statusText = s.taskDone ? 'Done' : s.isError ? 'Error' : s.state;
-      slot.el.title = `${s.petName || 'Pet'} · ${statusText} · Double-click to jump`;
+      slot.el.title = `${s.label} (${s.petName || 'Pet'} · ${statusText}) · Double-click to jump`;
       slot.el.dataset.busy = String(Boolean(s.isBusy));
       slot.el.dataset.done = String(Boolean(s.taskDone));
       slot.el.dataset.error = String(Boolean(s.isError));
