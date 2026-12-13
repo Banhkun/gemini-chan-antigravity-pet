@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <strong>English</strong> · <a href="README.vi.md">Tiếng Việt</a>
+</p>
+
+<p align="center">
   She follows your builds, blushes when you pet her, and takes low quota personally.
 </p>
 
@@ -84,6 +88,10 @@ Gemini-chan checks the public GitHub Releases API for a newer stable version. Th
 
 The banner lets you copy the update command, open the release notes, or ignore the displayed version until a higher version is released. On Windows, run the copied command in PowerShell from the original repository checkout.
 
+### Troubleshooting
+
+If Gemini-chan stays still on Windows, system **Animation effects** may be off (`prefers-reduced-motion: reduce`). In Gemini-chan’s sidebar, turn on **Settings → General → Ignore Reduced Motion** to enable WebM playback.
+
 ## Desktop Floating Pet (Electron)
 
 Use **Copy desktop install command** in the sidebar when Electron is missing. Paste the command into a terminal to install Electron in `~/.antigravity-gemini-chan/desktop-runtime/`. For a source checkout, run this from the repository root with Node.js 22.12 or later and npm.
@@ -110,7 +118,7 @@ node scripts/setup-desktop.mjs
 
 Both rings are 52 CSS pixels across at normal size. Each shows one main reading above a short localized label. Opening a detail card closes the other ring’s card.
 
-- **Quota Ring:** Click any weekly or 5-hour row in the sidebar's **Model Quotas** card (or pick a group and period under **Quota Ring** in the desktop menu) to bind the desktop ring. The sidecar reads quota for the account signed in to the Antigravity CLI via `agy usage --json`, with `agy -p /usage --output-format json` for older CLIs that reject the usage subcommand. Click the ring to open the model quota card and refresh. It also refreshes on startup, when a turn stops, on manual refresh, and every 15 minutes. If a refresh fails, the last successful reading stays visible for up to 20 minutes after it was fetched. The sidecar checks the [default CLI install location](https://antigravity.google/docs/cli/tutorial/) first, followed by absolute directories on its `PATH`.
+- **Quota Ring:** Click any weekly or 5-hour row in the sidebar's **Model Quotas** card (or pick a group and period under **Quota Ring** in the desktop menu) to bind the desktop ring. The sidecar reads quota for the account signed in to the Antigravity CLI via `agy usage --json`, with `agy -p /usage --output-format json` for older CLIs that reject the usage subcommand. Click the ring to open the model quota card and refresh. It also refreshes on startup, when a turn stops, on manual refresh, and every 15 minutes. If a refresh fails, the last successful reading stays visible for up to 20 minutes after it was fetched. The sidecar checks the [default CLI install location](https://antigravity.google/docs/cli/tutorial/) first, followed by absolute directories on its `PATH`, and finally `%USERPROFILE%\.gemini\bin\agy.exe` on Windows.
 - **Context (CTX) Ring:** The sidebar **Context** card shows the current model, category breakdown, cache hit rate, and capacity, with a **CTX** toggle for the desktop ring. Choose percentage or tokens as the main Context reading in **Settings**. Its detail card and tooltip show the token count and limit, percentage, cache hit rate, and four colored categories. CTX tracks the active sidebar conversation locally (including empty sessions at `0 / 512k`) and falls back to the latest local transcript until a sidebar reports one. Use **Settings → Sidebar** to hide either card or all desktop overlay controls independently.
 
 ### Interactions, Toys & Idle Rhythm

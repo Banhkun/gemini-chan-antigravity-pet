@@ -1074,7 +1074,7 @@ test('sidecar publishes all 37 WebMs by action ID with their original PNG fallba
   }
 });
 
-test('sidecar video resolver rejects traversal, directories and symlinks outside the video root', t => {
+test('sidecar video resolver rejects traversal, directories and symlinks outside the video root', async t => {
   const { runtime } = bridge(t);
   const videos = join(runtime, 'videos');
   mkdirSync(videos);
@@ -1088,11 +1088,19 @@ test('sidecar video resolver rejects traversal, directories and symlinks outside
     '%2e%2e%2fidle.webm', 'directory.webm', 'idle.webm\n', null]) {
     assert.equal(resolveVideo(videos, file), undefined, String(file));
   }
-  const external = join(runtime, 'idle.webm');
-  writeFileSync(external, '');
-  symlinkSync(external, join(videos, 'idle.webm'));
-  assert.equal(resolveVideo(videos, 'idle.webm'), undefined);
-  assert.equal(resolve(action).video, undefined);
+  await t.test('rejects a file symlink outside the video root', t => {
+    const external = join(runtime, 'idle.webm');
+    writeFileSync(external, '');
+    try {
+      symlinkSync(external, join(videos, 'idle.webm'));
+    } catch (error) {
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(error.code)) throw error;
+      t.skip('Windows did not allow creating a file symlink');
+      return;
+    }
+    assert.equal(resolveVideo(videos, 'idle.webm'), undefined);
+    assert.equal(resolve(action).video, undefined);
+  });
 });
 
 function bridge(t) {
@@ -1206,7 +1214,7 @@ test('desktop character loader accepts legacy PNG frames and WebP or PNG sprite 
   copyFileSync(join(root, 'assets/states/idle_01.png'), join(framesDir, 'idle_01.png'));
   writeFileSync(join(framesDir, 'idle_sheet.webp'),
     Buffer.from('UklGRjAAAABXRUJQVlA4TCQAAAAvA8AAAB8gEEjaH3qN+RcQFPk/2vwHXyRAIECYNGnSRkT/Ywk=', 'base64'));
-  const pack = { ...characterPack, framesDir, actionsPath, customQuotesPath: undefined };
+  const pack = { ...characterPack, framesDir, actionsPath, customQuotesPath: undefined, skin: 'default' };
   const idle = { id: 'idle', frames: ['idle_01.png'], frameMs: 450 };
   const sheet = { file: 'idle_sheet.webp', frameWidth: 2, frameHeight: 2, frames: 4, columns: 2, fps: 12 };
   const load = (spriteSheet, legacy = idle) => {
@@ -1229,7 +1237,7 @@ test('desktop character loader accepts legacy PNG frames and WebP or PNG sprite 
   assert.throws(() => load(sheet, { ...idle, frames: ['../idle_01.png'] }), /Invalid character frame/);
 });
 
-test('desktop discovers WebM assets, keeps PNG fallback and validates configured paths', t => {
+test('desktop discovers WebM assets, keeps PNG fallback and validates configured paths', async t => {
   const { runtime } = bridge(t);
   const framesDir = join(runtime, 'frames');
   const videosDir = join(runtime, 'videos');
@@ -1260,11 +1268,19 @@ test('desktop discovers WebM assets, keeps PNG fallback and validates configured
   for (const video of ['../idle.webm', '..\\idle.webm', '/idle.webm', 'idle.mp4', null]) {
     assert.throws(() => load({ ...idle, video }), /Invalid character video/);
   }
-  const external = join(runtime, 'external.webm');
-  writeFileSync(external, '');
-  symlinkSync(external, join(videosDir, 'escape.webm'));
-  assert.throws(() => load({ ...idle, video: 'escape.webm' }), /Invalid character video/);
-  assert.throws(() => load({ ...idle, id: 'escape' }), /Invalid character video/);
+  await t.test('rejects a file symlink outside the video root', t => {
+    const external = join(runtime, 'external.webm');
+    writeFileSync(external, '');
+    try {
+      symlinkSync(external, join(videosDir, 'escape.webm'));
+    } catch (error) {
+      if (process.platform !== 'win32' || !['EPERM', 'EACCES'].includes(error.code)) throw error;
+      t.skip('Windows did not allow creating a file symlink');
+      return;
+    }
+    assert.throws(() => load({ ...idle, video: 'escape.webm' }), /Invalid character video/);
+    assert.throws(() => load({ ...idle, id: 'escape' }), /Invalid character video/);
+  });
 });
 
 test('desktop log truncates at 512 KiB and retains the new entry', t => {
@@ -1561,6 +1577,7 @@ test('installer copies plugin and desktop sources without Electron dependencies'
   assert.ok(existsSync(join(installed, 'desktop/main.mjs')));
   assert.ok(existsSync(join(installed, 'scripts/context-engine.mjs')));
   assert.ok(existsSync(join(installed, 'scripts/context-display.mjs')));
+  assert.deepEqual(readFileSync(join(installed, 'README.vi.md')), readFileSync(join(root, 'README.vi.md')));
   for (const file of ['gemini-chan-preview.gif', 'states-showcase.png']) {
     const relative = join('docs', 'images', file);
     assert.deepEqual(readFileSync(join(installed, relative)), readFileSync(join(root, relative)));
@@ -2091,6 +2108,11 @@ test('quota executable lookup uses target-platform path syntax on any test host'
     assert.equal(resolveAgyExecutable({ env, home: 'C:/Users/demo', platform: 'win32' }), installed);
     assert.deepEqual(candidates.splice(0), ['C:\\Local App Data\\agy\\bin\\agy.exe',
       'C:\\Users\\demo\\AppData\\Local\\agy\\bin\\agy.exe', 'D:\\Tools\\agy.exe', installed]);
+    installed = 'C:\\Users\\demo\\.gemini\\bin\\agy.exe';
+    assert.equal(resolveAgyExecutable({ env, home: 'C:/Users/demo', platform: 'win32' }), installed);
+    assert.deepEqual(candidates.splice(0), ['C:\\Local App Data\\agy\\bin\\agy.exe',
+      'C:\\Users\\demo\\AppData\\Local\\agy\\bin\\agy.exe', 'D:\\Tools\\agy.exe',
+      '\\\\server\\share\\bin\\agy.exe', installed]);
     installed = '/opt/bin/agy';
     for (const platform of ['darwin', 'linux']) {
       assert.equal(resolveAgyExecutable({ env: { PATH: 'relative:/opt/bin' }, home: '/home/demo', platform }), installed);
