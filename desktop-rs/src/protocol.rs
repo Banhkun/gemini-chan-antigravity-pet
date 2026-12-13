@@ -115,6 +115,16 @@ pub fn handle_petapp_request(
     request: Request<Vec<u8>>,
 ) -> Response<Vec<u8>> {
     let uri_path = request.uri().path();
+    if uri_path == "/desktop/multi-pet.css" {
+        let css = include_bytes!("multi_pet.css").to_vec();
+        return Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "text/css; charset=utf-8")
+            .header(header::CONTENT_LENGTH, css.len().to_string())
+            .header(header::CACHE_CONTROL, "no-store")
+            .body(css)
+            .unwrap();
+    }
     let range = request
         .headers()
         .get(header::RANGE)
