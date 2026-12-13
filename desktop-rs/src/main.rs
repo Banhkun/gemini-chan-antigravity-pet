@@ -47,9 +47,10 @@ use crate::protocol::{handle_petapp_request, SkinRouteMap};
 use crate::state::{PetEngine, QuotePayload};
 use crate::win32::{
     acquire_single_instance, configure_overlay_window, cursor_dip, cursor_physical,
-    display_nearest_dip, foreground_caret_overlaps, hide_window, is_alt_pressed,
-    is_fullscreen_foreground, jump_to_session, primary_display, set_always_on_top,
-    set_click_through, set_window_bounds_dip, show_inactive, ScreenPoint,
+    display_nearest_dip, foreground_caret_overlaps, foreground_window_overlaps, hide_window,
+    is_alt_pressed, is_fullscreen_foreground, is_typing_key_pressed, jump_to_session,
+    primary_display, set_always_on_top, set_click_through, set_window_bounds_dip, show_inactive,
+    ScreenPoint,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -376,6 +377,7 @@ fn main() {
     let mut ghost_mode = false;
     let mut dodged_side = false;
     let mut dodge_clear_ticks: u32 = 0;
+    let mut last_typing_at: i64 = 0;
     let mut drag: Option<DragState> = None;
     let mut last_report_kind: Option<OverlayKind> = None;
     let mut last_cfg_mtime = config_mtime(&paths.unified_config());
@@ -574,6 +576,11 @@ fn main() {
                     sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                 }
 
+                // Track active typing (works in Chrome/Messenger/Electron where Win32 caret isn't exposed).
+                if is_typing_key_pressed() {
+                    last_typing_at = now_ms();
+                }
+
                 // Hold Alt for instant ghost click-through so you can click any element behind the pets.
                 let alt_now = is_alt_pressed();
                 if alt_now != ghost_mode {
@@ -656,16 +663,25 @@ fn main() {
                     }
                 }
 
-                // Auto-dodge if the foreground window's active typing caret overlaps the pet area.
+                // Auto-dodge if the foreground window's active typing caret OR active typing in an
+                // overlapping window (Chrome/Messenger/Discord/etc.) overlaps the pet area.
                 if drag.is_none() && !overlay_hidden && !fullscreen_hidden {
                     if let Some(ov) = overlays.get(&OverlayKind::Character) {
+                        let typing_recently = now_ms() - last_typing_at < 4_000;
                         let overlaps = foreground_caret_overlaps(
                             ov.bounds.x,
                             ov.bounds.y,
                             ov.bounds.width,
                             ov.bounds.height,
                             ov.scale_factor,
-                        );
+                        ) || (typing_recently
+                            && foreground_window_overlaps(
+                                ov.bounds.x,
+                                ov.bounds.y,
+                                ov.bounds.width,
+                                ov.bounds.height,
+                                ov.scale_factor,
+                            ));
                         if overlaps && !dodged_side {
                             dodged_side = true;
                             dodge_clear_ticks = 0;
@@ -686,7 +702,7 @@ fn main() {
                             place_all(&mut engine, &mut overlays, &mut pet_anchor, Some(dodged_anchor), false);
                         } else if !overlaps && dodged_side {
                             dodge_clear_ticks += 1;
-                            if dodge_clear_ticks >= 5 {
+                            if dodge_clear_ticks >= 4 {
                                 dodged_side = false;
                                 dodge_clear_ticks = 0;
                                 place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);

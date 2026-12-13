@@ -332,6 +332,72 @@ pub fn is_fullscreen_foreground() -> bool {
     }
 }
 
+/// Returns true if any printable typing key (A-Z, 0-9, Space, Enter, Backspace) is currently pressed.
+pub fn is_typing_key_pressed() -> bool {
+    unsafe {
+        // Backspace (0x08), Enter (0x0D), Space (0x20), 0-9 (0x30..=0x39), A-Z (0x41..=0x5A)
+        for vk in [0x08i32, 0x0D, 0x20] {
+            if (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 {
+                return true;
+            }
+        }
+        for vk in 0x30i32..=0x39 {
+            if (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 {
+                return true;
+            }
+        }
+        for vk in 0x41i32..=0x5A {
+            if (GetAsyncKeyState(vk) as u16 & 0x8000) != 0 {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+/// Returns true if the foreground window (excluding Desktop/Taskbar and our own process)
+/// visually overlaps the given pet rectangle (in screen DIPs).
+pub fn foreground_window_overlaps(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale_factor: f64,
+) -> bool {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() || IsIconic(hwnd).as_bool() {
+            return false;
+        }
+        let mut pid: u32 = 0;
+        let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 || pid == std::process::id() {
+            return false;
+        }
+        let mut cls_buf = [0u16; 128];
+        let cls_len = GetClassNameW(hwnd, &mut cls_buf);
+        if cls_len > 0 {
+            let cls = String::from_utf16_lossy(&cls_buf[..cls_len as usize]);
+            if matches!(
+                cls.as_str(),
+                "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+            ) {
+                return false;
+            }
+        }
+        let mut wr = RECT::default();
+        if GetWindowRect(hwnd, &mut wr).is_err() {
+            return false;
+        }
+        let sf = scale_factor.max(0.5);
+        let wx1 = wr.left as f64 / sf;
+        let wy1 = wr.top as f64 / sf;
+        let wx2 = wr.right as f64 / sf;
+        let wy2 = wr.bottom as f64 / sf;
+        wx1 < x + width && wx2 > x && wy1 < y + height && wy2 > y
+    }
+}
+
 /// Returns true while the user is holding Alt (enables instant ghost click-through).
 pub fn is_alt_pressed() -> bool {
     unsafe { (GetAsyncKeyState(i32::from(VK_MENU.0)) as u16 & 0x8000) != 0 }

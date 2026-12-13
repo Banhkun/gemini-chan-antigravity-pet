@@ -76,6 +76,7 @@ pub struct SkinPack {
     pub name: String,
     pub names: Option<HashMap<String, String>>,
     pub priority: i64,
+    pub visual_scale: f64,
     pub period: Option<String>,
     pub routine_slots: Option<Vec<String>>,
     pub calendar: Option<(String, String)>,
@@ -232,6 +233,11 @@ fn scan_skin_dir(dir: &Path, packs: &mut HashMap<String, SkinPack>) {
             _ => (id.clone(), None),
         };
         let priority = manifest.get("priority").and_then(Value::as_i64).unwrap_or(0);
+        let visual_scale = manifest
+            .get("visualScale")
+            .and_then(Value::as_f64)
+            .filter(|v| v.is_finite() && *v >= 0.4 && *v <= 2.0)
+            .unwrap_or(1.0);
         let period = manifest
             .get("period")
             .and_then(Value::as_str)
@@ -284,6 +290,7 @@ fn scan_skin_dir(dir: &Path, packs: &mut HashMap<String, SkinPack>) {
                 name,
                 names,
                 priority,
+                visual_scale,
                 period,
                 routine_slots,
                 calendar,
@@ -367,6 +374,12 @@ impl CharacterPack {
             .get(skin_id)
             .map(|p| p.name.clone())
             .unwrap_or_else(|| self.name.clone())
+    }
+
+    pub fn skin_visual_scale(&self, skin_id: &str) -> f64 {
+        self.packs
+            .get(skin_id)
+            .map_or(1.0, |p| p.visual_scale)
     }
 
     pub fn resolve_action_for_skin(&self, skin_id: &str, action_id: &str) -> ResolvedAction {

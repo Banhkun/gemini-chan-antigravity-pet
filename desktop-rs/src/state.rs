@@ -72,6 +72,7 @@ pub struct SessionPetSlot {
     pub conversation_id: String,
     pub label: String,
     pub pet_name: String,
+    pub visual_scale: f64,
     pub state: String,
     pub action: ResolvedAction,
     pub is_busy: bool,
@@ -1919,12 +1920,14 @@ impl PetEngine {
                 let skin_id = &all_skins[idx];
                 let act = self.character.resolve_action_for_skin(skin_id, st);
                 let pet_name = self.character.skin_display_name(skin_id);
+                let visual_scale = self.character.skin_visual_scale(skin_id);
                 let short_label = crate::win32::lookup_conversation_title(cid)
                     .unwrap_or_else(|| cid.chars().take(8).collect::<String>());
                 SessionPetSlot {
                     conversation_id: cid.clone(),
                     label: short_label,
                     pet_name,
+                    visual_scale,
                     state: st.clone(),
                     action: act,
                     is_busy: *is_busy,

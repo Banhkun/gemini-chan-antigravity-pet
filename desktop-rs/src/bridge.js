@@ -241,9 +241,12 @@
         });
 
         rosterEl.appendChild(el);
-        slot = { el, v0, v1, img, pill, frontIdx: 0, currentMedia: null };
+        slot = { el, stage, v0, v1, img, pill, frontIdx: 0, currentMedia: null };
         companionSlots.set(s.conversationId, slot);
       }
+      const scale = Number.isFinite(s.visualScale) ? s.visualScale : 1;
+      slot.stage.style.transform = scale !== 1 ? `scale(${scale})` : '';
+      slot.stage.style.transformOrigin = 'center bottom';
       const statusText = s.taskDone ? 'Done' : s.isError ? 'Error' : s.state;
       slot.el.title = `${s.label} (${s.petName || 'Pet'} · ${statusText}) · Double-click to jump`;
       slot.el.dataset.busy = String(Boolean(s.isBusy));
