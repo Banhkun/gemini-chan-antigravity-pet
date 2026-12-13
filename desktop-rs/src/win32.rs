@@ -643,16 +643,22 @@ pub fn jump_to_session(conversation_id: &str) -> Option<String> {
         return title;
     }
 
-    // 1. Multi-window direct match
-    if let Some(ref t) = title {
-        let needle = t.to_ascii_lowercase();
-        let short_needle: String = needle.chars().take(18).collect();
-        if let Some((hwnd, _)) = agy_windows.iter().find(|(_, win_title)| {
-            let wt = win_title.to_ascii_lowercase();
-            wt.contains(&needle) || (!short_needle.is_empty() && wt.contains(&short_needle))
-        }) {
-            focus_hwnd(*hwnd);
-            return title;
+    // 1. Multi-window direct match (only when switching to a DIFFERENT Antigravity window)
+    let fg_hwnd = unsafe { GetForegroundWindow().0 as isize };
+    if agy_windows.len() > 1 {
+        if let Some(ref t) = title {
+            let needle = t.to_ascii_lowercase();
+            let short_needle: String = needle.chars().take(18).collect();
+            if let Some((hwnd, _)) = agy_windows.iter().find(|(h, win_title)| {
+                if *h == fg_hwnd {
+                    return false;
+                }
+                let wt = win_title.to_ascii_lowercase();
+                wt.contains(&needle) || (!short_needle.is_empty() && wt.contains(&short_needle))
+            }) {
+                focus_hwnd(*hwnd);
+                return title;
+            }
         }
     }
 
