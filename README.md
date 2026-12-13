@@ -25,7 +25,9 @@
 
 ## Highlights
 
-- **Native sidebar + optional floating desktop pet.** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus an optional always-on-top Electron desktop pet. Gemini-chan is an unofficial fan project.
+- **Native sidebar + native Rust floating desktop pet (`desktop-rs`).** Uses Antigravity’s official plugin format (`plugin.json`, six lifecycle hooks in `hooks.json`, and an auxiliary-pane sidecar), plus a lightweight native Rust + WebView2 desktop pet (`desktop-rs`, with optional Electron fallback). Gemini-chan is an unofficial fan project.
+- **3 bundled pets & multi-session companions.** Includes **Gemini-chan** (plus Starlight Pajamas), **LLMPET · Claude Ojou**, and **Big Blue Fish** in `assets/skins/`, showing up to 3 active Antigravity sessions at once on your desktop.
+- **Per-pet, per-state voices & layered audio.** Each pet has its own voice pack across all 37 states (`Oyu`, `Nyasuke`, `Japanese_Voice_Pack_Vol1`) with non-repeating shuffle-bag cycling, simultaneous layered volume (`100%` main / `50%` companion 1 / `25%` companion 2), a **Sound Volume** context menu control, and automatic mute on Windows lock screen (`Win + L`).
 - **37 WebM animated states.** The sidebar and floating desktop pet share 37 bundled transparent VP9 WebM animations, with PNG frames as fallback.
 - **Live Model Quota & Context (CTX) dual rings.** Tracks your native Gemini and Claude/GPT weekly & 5-hour quotas alongside live per-conversation context usage (`used / limit` & cache hit rate) with zero token cost. Click any quota row in the sidebar to bind the desktop Quota ring, and click either desktop ring to toggle its detail card.
 - **Weekly quota segments and today’s floor.** In sidebar **Settings → General → Weekly quota segments**, choose **Weekly days**, **Custom segments**, or **Off**. Weekly days starts with all seven days selected. Toggle the days you use, and the bars and desktop Weekly ring will show one segment per selected day. The marker shows what to keep for the selected days still ahead. The reset day counts when the reset is at 6 a.m. or later in your local time. **Today** or **Over** appears when you are at least five percentage points from the floor. Custom segments lets you set 2–20 divisions.
@@ -42,7 +44,7 @@ Use the **Antigravity desktop app** with sidecar support, **Node.js 22.12 or lat
 ### 1. Install with the CLI · macOS and Linux
 
 ```sh
-agy plugin install https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet
+agy plugin install https://github.com/Banhkun/gemini-chan-antigravity-pet
 ```
 
 Restart Antigravity. In the conversation’s Overview panel, open **Plugins → Gemini-chan** to launch her in the side panel. If the plugin is disabled, run `agy plugin enable gemini-chan` and restart the app.
@@ -52,15 +54,25 @@ Restart Antigravity. In the conversation’s Overview panel, open **Plugins → 
 Copy this into an Antigravity conversation and approve the terminal command when prompted.
 
 ```text
-Install Gemini-chan by running agy plugin install https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet, then tell me where to open her panel.
+Install Gemini-chan by running agy plugin install https://github.com/Banhkun/gemini-chan-antigravity-pet, then tell me where to open her panel.
 ```
 
-### 3. Clone and install locally
+### 3. Clone and install locally (including Native Desktop Pet)
 
 ```sh
-git clone https://github.com/OrangeOrcaDraws/gemini-chan-antigravity-pet.git
+git clone https://github.com/Banhkun/gemini-chan-antigravity-pet.git
 cd gemini-chan-antigravity-pet
 ```
+
+**Build the native Rust desktop pet (`desktop-rs`)** (requires [Rust](https://rustup.rs/)):
+
+```powershell
+cd desktop-rs
+cargo build --release
+cd ..
+```
+
+Run `.\desktop-rs\target\release\gemini-chan-pet.exe` directly (or let the plugin launch it). All 3 pet skins (`assets/skins/`) and voice packs (`assets/voices/`) are bundled in the repo.
 
 **macOS and Linux**
 
