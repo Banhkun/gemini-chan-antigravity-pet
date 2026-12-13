@@ -108,12 +108,18 @@
     rosterEl.id = 'session-roster';
     document.body.appendChild(rosterEl);
 
-    // Double-click on main pet jumps to its bound session (unless playing with a toy)
+    // Reliable double-click on main pet jumps to its bound session (unless playing with a toy)
     const mainChar = document.getElementById('character');
     if (mainChar) {
-      mainChar.addEventListener('dblclick', () => {
-        if (!latestState?.toy && latestState?.conversationId) {
+      let lastMainTap = 0;
+      mainChar.addEventListener('pointerup', ev => {
+        if (ev.button !== 0 || latestState?.toy || !latestState?.conversationId) return;
+        const now = performance.now();
+        if (now - lastMainTap < 380) {
+          lastMainTap = 0;
           window.pet.jumpSession(latestState.conversationId);
+        } else {
+          lastMainTap = now;
         }
       });
     }
@@ -168,6 +174,12 @@
     if (!state || state.kind === 'quota' || state.kind === 'context') return;
     ensureEnhancements();
     if (!rosterEl) return;
+
+    const mainChar = document.getElementById('character');
+    if (mainChar && state.conversationId) {
+      const title = state.conversationTitle || state.conversationId.slice(0, 8);
+      mainChar.title = `${title} (Gemini-chan) · Double-click to jump · Right-click for menu`;
+    }
 
     // `state.sessions` is already deduplicated in Rust to exclude `state.conversationId`
     const companions = Array.isArray(state.sessions) ? state.sessions.slice(0, 4) : [];

@@ -1871,11 +1871,12 @@ impl PetEngine {
             None
         };
 
+        // Exclude Gemini-chan's own outfits ("default", "pajamas") from companion pool so we never show 2 Gemini-chans.
         let pool_skins: Vec<String> = self
             .character
             .pool_skin_ids()
             .into_iter()
-            .filter(|id| id != &self.assets.active_skin_id)
+            .filter(|id| id != &self.assets.active_skin_id && id != "default" && id != "pajamas")
             .collect();
         let all_skins = if pool_skins.is_empty() {
             vec![self.assets.active_skin_id.clone()]
@@ -1886,12 +1887,17 @@ impl PetEngine {
         let primary_conv_id = snap
             .conversation_id
             .clone()
+            .filter(|cid| snap.session_entries.iter().any(|e| &e.0 == cid))
             .or_else(|| snap.session_entries.first().map(|e| e.0.clone()));
+        let primary_title = primary_conv_id
+            .as_deref()
+            .and_then(crate::win32::lookup_conversation_title);
 
         let mut seen_cids: HashSet<String> = HashSet::new();
         if let Some(ref pid) = primary_conv_id {
             seen_cids.insert(pid.clone());
         }
+        let mut used_skins: HashSet<usize> = HashSet::new();
 
         let session_slots: Vec<SessionPetSlot> = snap
             .session_entries
@@ -1902,7 +1908,15 @@ impl PetEngine {
                 let hash = cid
                     .bytes()
                     .fold(2166136261u64, |acc, b| (acc ^ u64::from(b)).wrapping_mul(16777619));
-                let skin_id = &all_skins[(hash as usize) % all_skins.len()];
+                let mut idx = (hash as usize) % all_skins.len();
+                // Avoid giving two companion pets the exact same character if unused ones remain.
+                for _ in 0..all_skins.len() {
+                    if used_skins.insert(idx) {
+                        break;
+                    }
+                    idx = (idx + 1) % all_skins.len();
+                }
+                let skin_id = &all_skins[idx];
                 let act = self.character.resolve_action_for_skin(skin_id, st);
                 let pet_name = self.character.skin_display_name(skin_id);
                 let short_label = crate::win32::lookup_conversation_title(cid)
@@ -1929,6 +1943,7 @@ impl PetEngine {
             "fallbackFrame": self.assets.fallback_frame,
             "side": self.layout_side,
             "conversationId": primary_conv_id,
+            "conversationTitle": primary_title,
             "showBubble": self.config.show_bubble,
             "showPet": self.config.show_pet,
             "showQuotaRing": self.config.show_quota_ring,
