@@ -35,6 +35,10 @@
   }
 
   window.__petDispatch = (channel, data) => {
+    if (channel === 'pet:ghost') {
+      document.body?.classList.toggle('is-ghost', Boolean(data));
+      return;
+    }
     if (channel === 'pet:update') {
       latestState = data;
       renderMultiPetAndRings(data);

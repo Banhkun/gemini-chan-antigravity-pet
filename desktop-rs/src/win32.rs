@@ -10,7 +10,8 @@ use windows::Win32::Graphics::Dwm::{
     DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
 };
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
+    ClientToScreen, GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO,
+    MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY,
 };
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
@@ -22,16 +23,17 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VIRTUAL_KEY,
-    VK_CONTROL, VK_K, VK_RETURN, VK_V,
+    GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
+    VIRTUAL_KEY, VK_CONTROL, VK_K, VK_MENU, VK_RETURN, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE,
-    SW_SHOWNOACTIVATE, WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    EnumWindows, GetClassNameW, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo,
+    GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    GUITHREADINFO, GWL_EXSTYLE, GWL_STYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOWNOACTIVATE,
+    WS_BORDER, WS_CAPTION, WS_DLGFRAME, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT, WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -289,8 +291,104 @@ fn is_antigravity_pid(pid: u32) -> bool {
     }
 }
 
+/// Returns true when the foreground window is a fullscreen app/game/video
+/// covering its entire monitor (excluding Windows Desktop / Taskbar and our own process).
+pub fn is_fullscreen_foreground() -> bool {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() || IsIconic(hwnd).as_bool() {
+            return false;
+        }
+        let mut pid: u32 = 0;
+        let _ = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 || pid == std::process::id() {
+            return false;
+        }
+        let mut cls_buf = [0u16; 128];
+        let cls_len = GetClassNameW(hwnd, &mut cls_buf);
+        if cls_len > 0 {
+            let cls = String::from_utf16_lossy(&cls_buf[..cls_len as usize]);
+            if matches!(
+                cls.as_str(),
+                "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
+            ) {
+                return false;
+            }
+        }
+        let mut wr = RECT::default();
+        if GetWindowRect(hwnd, &mut wr).is_err() {
+            return false;
+        }
+        let hmon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO {
+            cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        if !GetMonitorInfoW(hmon, &mut mi).as_bool() {
+            return false;
+        }
+        let mr = mi.rcMonitor;
+        wr.left <= mr.left && wr.top <= mr.top && wr.right >= mr.right && wr.bottom >= mr.bottom
+    }
+}
+
+/// Returns true while the user is holding Alt (enables instant ghost click-through).
+pub fn is_alt_pressed() -> bool {
+    unsafe { (GetAsyncKeyState(i32::from(VK_MENU.0)) as u16 & 0x8000) != 0 }
+}
+
+/// Checks if the foreground window's active text caret / focused input box overlaps
+/// the given pet rectangle (in screen DIPs, with a comfort margin).
+pub fn foreground_caret_overlaps(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    scale_factor: f64,
+) -> bool {
+    unsafe {
+        let hwnd = GetForegroundWindow();
+        if hwnd.0.is_null() {
+            return false;
+        }
+        let mut pid: u32 = 0;
+        let tid = GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if tid == 0 || pid == std::process::id() {
+            return false;
+        }
+        let mut gui = GUITHREADINFO {
+            cbSize: std::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        if GetGUIThreadInfo(tid, &mut gui).is_err() {
+            return false;
+        }
+        let caret_hwnd = if !gui.hwndCaret.0.is_null() {
+            gui.hwndCaret
+        } else {
+            return false;
+        };
+        let mut pt = POINT {
+            x: (gui.rcCaret.left + gui.rcCaret.right) / 2,
+            y: (gui.rcCaret.top + gui.rcCaret.bottom) / 2,
+        };
+        if !ClientToScreen(caret_hwnd, &mut pt).as_bool() {
+            return false;
+        }
+        let sf = scale_factor.max(0.5);
+        let cx = pt.x as f64 / sf;
+        let cy = pt.y as f64 / sf;
+        let margin = 48.0;
+        cx >= x - margin
+            && cx <= x + width + margin
+            && cy >= y - margin
+            && cy <= y + height + margin
+    }
+}
+
 /// Returns true when Antigravity is the active foreground window (open and on top),
 /// or when our own process owns the foreground (e.g. while a right-click context menu is open).
+#[allow(dead_code)]
 pub fn is_antigravity_in_view() -> bool {
     unsafe {
         let hwnd = GetForegroundWindow();

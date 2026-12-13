@@ -47,8 +47,9 @@ use crate::protocol::{handle_petapp_request, SkinRouteMap};
 use crate::state::{PetEngine, QuotePayload};
 use crate::win32::{
     acquire_single_instance, configure_overlay_window, cursor_dip, cursor_physical,
-    display_nearest_dip, hide_window, is_antigravity_in_view, jump_to_session, primary_display,
-    set_always_on_top, set_click_through, set_window_bounds_dip, show_inactive, ScreenPoint,
+    display_nearest_dip, foreground_caret_overlaps, hide_window, is_alt_pressed,
+    is_fullscreen_foreground, jump_to_session, primary_display, set_always_on_top,
+    set_click_through, set_window_bounds_dip, show_inactive, ScreenPoint,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -371,7 +372,10 @@ fn main() {
 
     let mut pet_anchor = PointI64 { x: 0, y: 0 };
     let mut overlay_hidden = false;
-    let mut antigravity_in_view = is_antigravity_in_view();
+    let mut fullscreen_hidden = is_fullscreen_foreground();
+    let mut ghost_mode = false;
+    let mut dodged_side = false;
+    let mut dodge_clear_ticks: u32 = 0;
     let mut drag: Option<DragState> = None;
     let mut last_report_kind: Option<OverlayKind> = None;
     let mut last_cfg_mtime = config_mtime(&paths.unified_config());
@@ -472,11 +476,11 @@ fn main() {
     let sync_visibility = |engine: &PetEngine,
                            overlays: &mut HashMap<OverlayKind, Overlay>,
                            overlay_hidden: bool,
-                           antigravity_in_view: bool| {
+                           fullscreen_hidden: bool| {
         let vis = visible_desktop_elements(
             &engine.config,
             engine.rings_revealed,
-            overlay_hidden || !antigravity_in_view,
+            overlay_hidden || fullscreen_hidden,
         );
         let cur = cursor_dip();
         for kind in OverlayKind::all() {
@@ -563,16 +567,33 @@ fn main() {
         match event {
             Event::NewEvents(StartCause::Init) => {}
             Event::UserEvent(UserEvent::PollInput) => {
-                let agy_now = is_antigravity_in_view();
-                if agy_now != antigravity_in_view {
-                    antigravity_in_view = agy_now;
-                    sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                // Show on desktop and all normal windows; auto-hide only for fullscreen apps/games.
+                let fs_now = is_fullscreen_foreground();
+                if fs_now != fullscreen_hidden {
+                    fullscreen_hidden = fs_now;
+                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                 }
+
+                // Hold Alt for instant ghost click-through so you can click any element behind the pets.
+                let alt_now = is_alt_pressed();
+                if alt_now != ghost_mode {
+                    ghost_mode = alt_now;
+                    if let Some(ov) = overlays.get_mut(&OverlayKind::Character) {
+                        ov.dispatch("pet:ghost", &Value::Bool(ghost_mode));
+                        if ghost_mode {
+                            set_click_through(ov.hwnd, true);
+                            ov.ignored_mouse = Some(true);
+                        }
+                    }
+                }
+
                 let cur = cursor_dip();
                 let dragging_kind = drag.as_ref().map(|d| d.kind);
-                for kind in OverlayKind::all() {
-                    if let Some(ov) = overlays.get_mut(&kind) {
-                        ov.poll_click_through(cur, dragging_kind == Some(kind));
+                if !ghost_mode {
+                    for kind in OverlayKind::all() {
+                        if let Some(ov) = overlays.get_mut(&kind) {
+                            ov.poll_click_through(cur, dragging_kind == Some(kind));
+                        }
                     }
                 }
                 // Feather wand live cursor tracking
@@ -630,8 +651,49 @@ fn main() {
                         if needs_place && drag.is_none() {
                             place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
                         }
-                        sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                        sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                         refresh_tray_menu(&tray, &mut tray_menu, &engine, overlay_hidden);
+                    }
+                }
+
+                // Auto-dodge if the foreground window's active typing caret overlaps the pet area.
+                if drag.is_none() && !overlay_hidden && !fullscreen_hidden {
+                    if let Some(ov) = overlays.get(&OverlayKind::Character) {
+                        let overlaps = foreground_caret_overlaps(
+                            ov.bounds.x,
+                            ov.bounds.y,
+                            ov.bounds.width,
+                            ov.bounds.height,
+                            ov.scale_factor,
+                        );
+                        if overlaps && !dodged_side {
+                            dodged_side = true;
+                            dodge_clear_ticks = 0;
+                            let disp = display_nearest_dip(ScreenPoint {
+                                x: ov.bounds.x + ov.bounds.width / 2.0,
+                                y: ov.bounds.y + ov.bounds.height / 2.0,
+                            });
+                            let wa = disp.work_area;
+                            let on_right = (ov.bounds.x + ov.bounds.width / 2.0) > (wa.x + wa.width / 2.0);
+                            let dodged_anchor = PointI64 {
+                                x: if on_right {
+                                    (wa.x + ov.bounds.width * 0.45).round() as i64
+                                } else {
+                                    (wa.x + wa.width - ov.bounds.width * 0.45).round() as i64
+                                },
+                                y: (wa.y + wa.height - ov.bounds.height * 0.55).round() as i64,
+                            };
+                            place_all(&mut engine, &mut overlays, &mut pet_anchor, Some(dodged_anchor), false);
+                        } else if !overlaps && dodged_side {
+                            dodge_clear_ticks += 1;
+                            if dodge_clear_ticks >= 5 {
+                                dodged_side = false;
+                                dodge_clear_ticks = 0;
+                                place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
+                            }
+                        } else if overlaps {
+                            dodge_clear_ticks = 0;
+                        }
                     }
                 }
 
@@ -668,7 +730,7 @@ fn main() {
                 if !overlay_hidden && drag.is_none() {
                     place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
                 }
-                sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                 refresh_tray_menu(&tray, &mut tray_menu, &engine, overlay_hidden);
             }
             Event::UserEvent(UserEvent::MenuAction(id)) => {
@@ -681,7 +743,7 @@ fn main() {
                     if !overlay_hidden && drag.is_none() {
                         place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
                     }
-                    sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                 } else if id == "reset_positions" {
                     if drag.is_none() && reset_desktop_positions(&paths) {
                         engine.config = read_unified_config(&paths);
@@ -724,7 +786,7 @@ fn main() {
                         *control_flow = ControlFlow::Exit;
                         return;
                     }
-                    sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                     broadcast_state(&engine, &overlays);
                 } else if id == "action:__auto" {
                     engine.select_action(None);
@@ -806,7 +868,7 @@ fn main() {
                     if bool_key == "showPet" {
                         place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
                     }
-                    sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                     let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
                     engine.tick(pet_vis, false, true);
                     broadcast_state(&engine, &overlays);
@@ -827,7 +889,7 @@ fn main() {
                         if matches!(key, "side" | "quotaRingDisplay" | "contextRingDisplay") {
                             place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
                         }
-                        sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                        sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                         let pet_vis = overlays.get(&OverlayKind::Character).map_or(false, |o| o.visible);
                         engine.tick(pet_vis, false, true);
                         broadcast_state(&engine, &overlays);
@@ -902,7 +964,7 @@ fn main() {
                             }
                             ov.dispatch_empty("pet:measure");
                         }
-                        sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                        sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                     }
                     "pet:hit-regions" => {
                         if let Ok(rects) = serde_json::from_value::<Vec<HitRect>>(msg.payload) {
@@ -920,7 +982,7 @@ fn main() {
                         let drag_char = drag.as_ref().map_or(false, |d| d.kind == OverlayKind::Character && d.moving);
                         let (rings_toggled, quote, sound) = engine.handle_headpat(pet_vis, drag_char);
                         if rings_toggled {
-                            sync_visibility(&engine, &mut overlays, overlay_hidden, antigravity_in_view);
+                            sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                         }
                         engine.tick(pet_vis, drag_char, true);
                         broadcast_state(&engine, &overlays);

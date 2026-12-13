@@ -1,3 +1,12 @@
+/* Ghost click-through mode while holding Alt */
+body.is-ghost #character,
+body.is-ghost #session-roster,
+body.is-ghost .rings {
+  opacity: 0.22 !important;
+  pointer-events: none !important;
+  transition: opacity 0.12s ease;
+}
+
 /* Compact mini rings tucked neatly beside the main pet */
 body[data-role="character"] .rings {
   position: fixed;
