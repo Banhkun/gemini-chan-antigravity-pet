@@ -137,6 +137,12 @@ impl RuntimePaths {
     pub fn context_snapshot(&self) -> PathBuf {
         self.data_dir.join("context-snapshot.json")
     }
+    pub fn analytics_snapshot(&self) -> PathBuf {
+        self.data_dir.join("analytics-snapshot.json")
+    }
+    pub fn benchmark_freeze_flag(&self) -> PathBuf {
+        self.data_dir.join("benchmark-freeze.flag")
+    }
     pub fn desktop_toy(&self) -> PathBuf {
         self.data_dir.join("desktop-toy.json")
     }

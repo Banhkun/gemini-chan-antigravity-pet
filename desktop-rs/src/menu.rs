@@ -259,6 +259,14 @@ pub fn build_context_menu(
         true,
         None,
     ));
+    let frozen = engine.paths.benchmark_freeze_flag().is_file();
+    let _ = menu.append(&CheckMenuItem::with_id(
+        "toggle_freeze",
+        "Benchmark Freeze (0 CPU/I/O)",
+        true,
+        frozen,
+        None,
+    ));
     let _ = menu.append(&MenuItem::with_id(
         "toggle_visibility",
         t(

@@ -362,6 +362,26 @@ fn main() {
         }
     });
 
+    // Spawn standalone read-only SQLite telemetry collector (stat-gated >= 2000ms, zero Antigravity hooks).
+    let collector_script = repo_root.join("standalone-telemetry").join("collector.mjs");
+    let mut collector_child = if collector_script.is_file() {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let node_exe = if Path::new("C:\\Program Files\\nodejs\\node.exe").is_file() {
+            "C:\\Program Files\\nodejs\\node.exe"
+        } else {
+            "node"
+        };
+        std::process::Command::new(node_exe)
+            .arg(&collector_script)
+            .env("GEMINI_CHAN_HOST_PID", std::process::id().to_string())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .ok()
+    } else {
+        None
+    };
+
     // Write PID file
     let pid = std::process::id();
     let started_at = now_ms();
@@ -705,6 +725,19 @@ fn main() {
                 if id == "quit" {
                     *control_flow = ControlFlow::Exit;
                     return;
+                } else if id == "toggle_freeze" {
+                    let flag = paths.benchmark_freeze_flag();
+                    if flag.is_file() {
+                        let _ = std::fs::remove_file(&flag);
+                        overlay_hidden = false;
+                        if drag.is_none() {
+                            place_all(&mut engine, &mut overlays, &mut pet_anchor, None, false);
+                        }
+                    } else {
+                        let _ = std::fs::write(&flag, "frozen\n");
+                        overlay_hidden = true;
+                    }
+                    sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);
                 } else if id == "toggle_visibility" {
                     overlay_hidden = !overlay_hidden;
                     if !overlay_hidden && drag.is_none() {
@@ -1201,6 +1234,9 @@ fn main() {
                 }
             }
             Event::LoopDestroyed => {
+                if let Some(ref mut child) = collector_child {
+                    let _ = child.kill();
+                }
                 let _ = (&tray, &hotkey_manager, &active_popup_menu);
                 let _ = std::fs::remove_file(paths.desktop_pid());
             }

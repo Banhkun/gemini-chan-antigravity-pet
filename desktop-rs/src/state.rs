@@ -1972,6 +1972,7 @@ impl PetEngine {
             "showContext": self.config.show_context_ring,
             "contextRingMode": self.config.context_ring_mode,
             "context": if self.config.show_context_ring { snap.context } else { None },
+            "analytics": read_json(&self.paths.analytics_snapshot()),
             "toy": toy_for_view,
             "toyBurst": self.toy.burst,
         });

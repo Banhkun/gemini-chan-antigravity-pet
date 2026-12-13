@@ -181,6 +181,21 @@
       mainChar.title = `${title} (Gemini-chan) · Double-click to jump · Right-click for menu`;
     }
 
+    // Enrich CTX ring tooltip with offline Cost ($), Speed (tok/s), TTFT, Cache Hit/Drops, and 90d spend
+    const ctxRing = document.getElementById('context-ring');
+    const a = state.analytics?.primary;
+    const r90 = state.analytics?.rolling90d;
+    if (ctxRing && a) {
+      const parts = [];
+      if (a.shortModel) parts.push(a.shortModel);
+      if (Number.isFinite(a.costUsd)) parts.push(`$${a.costUsd.toFixed(2)}`);
+      if (Number.isFinite(a.avgTps)) parts.push(`${a.avgTps} tok/s` + (a.robustPeakTps ? ` (peak ${a.robustPeakTps})` : ''));
+      if (Number.isFinite(a.avgTtftMs)) parts.push(`TTFT ${(a.avgTtftMs / 1000).toFixed(1)}s`);
+      if (Number.isFinite(a.cacheHitPercent)) parts.push(`Cache ${a.cacheHitPercent}%` + (a.cacheDropCount ? ` (⚠ ${a.cacheDropCount} drops)` : ''));
+      if (Number.isFinite(r90?.costUsd)) parts.push(`90d $${r90.costUsd.toFixed(2)}`);
+      ctxRing.title = parts.join(' · ');
+    }
+
     // `state.sessions` is already deduplicated in Rust to exclude `state.conversationId`
     const companions = Array.isArray(state.sessions) ? state.sessions.slice(0, 4) : [];
 
