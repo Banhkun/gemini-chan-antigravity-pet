@@ -155,27 +155,3 @@ body[data-pet-count="5"] .companion-stage { width: 72px; height: 72px; }
   color: #fda4af;
   box-shadow: 0 0 8px rgba(244, 63, 94, 0.55);
 }
-
-.companion-close {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(15, 18, 28, 0.85);
-  color: #e2e8f0;
-  font: 700 10px/14px system-ui, sans-serif;
-  text-align: center;
-  opacity: 0;
-  transition: opacity 0.14s ease;
-  cursor: pointer;
-}
-.companion-pet:hover .companion-close {
-  opacity: 1;
-}
-.companion-close:hover {
-  background: #ef4444;
-  color: #fff;
-}

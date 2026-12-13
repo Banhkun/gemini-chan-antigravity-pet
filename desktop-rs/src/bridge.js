@@ -207,16 +207,7 @@
         const pill = document.createElement('span');
         pill.className = 'companion-pill';
 
-        const closeBtn = document.createElement('span');
-        closeBtn.className = 'companion-close';
-        closeBtn.textContent = '×';
-        closeBtn.title = 'Dismiss pet from roster';
-        closeBtn.addEventListener('click', ev => {
-          ev.stopPropagation();
-          window.pet.dismissSession(s.conversationId);
-        });
-
-        el.append(stage, pill, closeBtn);
+        el.append(stage, pill);
         el.addEventListener('click', () => {
           el.classList.add('is-bounce');
           setTimeout(() => el.classList.remove('is-bounce'), 220);
