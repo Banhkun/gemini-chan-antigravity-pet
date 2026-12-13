@@ -82,6 +82,42 @@ export function resolveAgyExecutable({
 
 let inFlight = null;
 let lastRunAt = 0;
+let consecutiveFailures = 0;
+let nextAllowedAt = 0;
+let versionCheckedExe = null;
+let versionSupported = null;
+
+function parseSemver(text) {
+  const m = String(text || '').match(/(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function isAtLeast(ver, min) {
+  if (!ver) return false;
+  for (let i = 0; i < 3; i++) {
+    if (ver[i] !== min[i]) return ver[i] > min[i];
+  }
+  return true;
+}
+
+async function checkCliVersion(command, childEnv) {
+  if (versionCheckedExe === command && versionSupported !== null) return versionSupported;
+  versionCheckedExe = command;
+  try {
+    const { stdout } = await execFileWithDeadline(command, ['--version'], {
+      env: childEnv,
+      timeout: 5_000,
+      maxBuffer: 64 * 1024,
+      windowsHide: true
+    });
+    const ver = parseSemver(stdout);
+    // Native `agy usage --json` requires agy CLI >= 1.5.22.
+    versionSupported = isAtLeast(ver, [1, 5, 22]);
+  } catch {
+    versionSupported = false;
+  }
+  return versionSupported;
+}
 
 export async function pollAgyQuota({
   force = false,
@@ -93,12 +129,11 @@ export async function pollAgyQuota({
 } = {}) {
   const now = Date.now();
   if (inFlight) return inFlight;
-  if (!force && now - lastRunAt < minIntervalMs) return null;
+  if (!force && (now - lastRunAt < minIntervalMs || now < nextAllowedAt)) return null;
 
   const command = resolveAgyExecutable({ env, home, platform });
   if (!command || !isAbsolutePath(command, platform)) return emptyQuota;
 
-  lastRunAt = now;
   const windows = platform === 'win32';
   const { dirname } = windows ? win32 : posix;
   const separator = windows ? ';' : ':';
@@ -111,6 +146,15 @@ export async function pollAgyQuota({
   childEnv.PATH = pathDirs.join(separator);
   childEnv.AGY_CLI_DISABLE_AUTO_UPDATE = 'true';
 
+  // Fail-closed version gate: never spawn hanging `agy usage --json` on CLI < 1.5.22.
+  const supported = await checkCliVersion(command, childEnv);
+  if (!supported) {
+    lastRunAt = now;
+    nextAllowedAt = now + 60 * 60_000;
+    return emptyQuota;
+  }
+
+  lastRunAt = now;
   inFlight = (async () => {
     try {
       const { stdout } = await execFileWithDeadline(command, ['usage', '--json'], {
@@ -119,8 +163,20 @@ export async function pollAgyQuota({
         maxBuffer: 256 * 1024,
         windowsHide: true
       });
-      return parseQuota(JSON.parse(stdout));
+      const parsed = parseQuota(JSON.parse(stdout));
+      if (parsed?.available) {
+        consecutiveFailures = 0;
+        nextAllowedAt = Date.now() + minIntervalMs;
+      } else {
+        consecutiveFailures++;
+        const backoff = Math.min(60 * 60_000, minIntervalMs * (2 ** Math.min(consecutiveFailures, 6)));
+        nextAllowedAt = Date.now() + backoff;
+      }
+      return parsed;
     } catch {
+      consecutiveFailures++;
+      const backoff = Math.min(60 * 60_000, minIntervalMs * (2 ** Math.min(consecutiveFailures, 6)));
+      nextAllowedAt = Date.now() + backoff;
       return emptyQuota;
     } finally {
       inFlight = null;

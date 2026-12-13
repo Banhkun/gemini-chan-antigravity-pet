@@ -199,7 +199,7 @@ fn find_repo_root() -> PathBuf {
             return dir;
         }
     }
-    PathBuf::from("C:\\Users\\Xabin\\apps\\gemini-chan-antigravity-pet")
+    std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
 }
 
 fn load_tray_icon(logo_path: &Path) -> Option<Icon> {
