@@ -47,7 +47,8 @@ use crate::protocol::{handle_petapp_request, SkinRouteMap};
 use crate::state::{PetEngine, QuotePayload};
 use crate::win32::{
     acquire_single_instance, configure_overlay_window, cursor_dip, cursor_physical,
-    display_nearest_dip, hide_window, is_alt_pressed, is_fullscreen_foreground, jump_to_session,
+    display_nearest_dip, hide_window, is_alt_pressed, is_fullscreen_foreground, is_workstation_locked,
+    jump_to_session,
     primary_display, set_always_on_top, set_click_through, set_window_bounds_dip, show_inactive,
     ScreenPoint,
 };
@@ -393,7 +394,7 @@ fn main() {
 
     let mut pet_anchor = PointI64 { x: 0, y: 0 };
     let mut overlay_hidden = false;
-    let mut fullscreen_hidden = is_fullscreen_foreground();
+    let mut fullscreen_hidden = is_fullscreen_foreground() || is_workstation_locked();
     let mut ghost_mode = false;
     let mut last_cursor_phys: Option<(i32, i32)> = None;
     let mut drag: Option<DragState> = None;
@@ -524,6 +525,7 @@ fn main() {
                     ov.dispatch("pet:update", &st);
                 } else if !want && ov.visible {
                     ov.dispatch_empty("pet:dismiss-report");
+                    ov.dispatch_empty("pet:stop-voice");
                     hide_window(ov.hwnd);
                     ov.visible = false;
                 }
@@ -632,8 +634,8 @@ fn main() {
                 }
             }
             Event::UserEvent(UserEvent::Tick) => {
-                // Auto-hide only for fullscreen apps/games (checked at 400ms instead of 66Hz).
-                let fs_now = is_fullscreen_foreground();
+                // Auto-hide for fullscreen apps/games or Windows lock screen (checked at 400ms instead of 66Hz).
+                let fs_now = is_fullscreen_foreground() || is_workstation_locked();
                 if fs_now != fullscreen_hidden {
                     fullscreen_hidden = fs_now;
                     sync_visibility(&engine, &mut overlays, overlay_hidden, fullscreen_hidden);

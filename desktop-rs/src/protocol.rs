@@ -23,13 +23,38 @@ fn mime_for_path(path: &Path) -> &'static str {
         Some("webp") => "image/webp",
         Some("webm") => "video/webm",
         Some("gif") => "image/gif",
+        Some("wav") => "audio/wav",
+        Some("mp3") => "audio/mpeg",
+        Some("ogg") => "audio/ogg",
         Some("ico") => "image/x-icon",
         _ => "application/octet-stream",
     }
 }
 
+fn percent_decode(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((hi << 4) | lo) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 fn sanitize_rel_path(raw: &str) -> Option<PathBuf> {
-    let trimmed = raw.trim_start_matches('/');
+    let decoded = percent_decode(raw);
+    let trimmed = decoded.trim_start_matches('/');
     let mut out = PathBuf::new();
     for comp in Path::new(trimmed).components() {
         match comp {

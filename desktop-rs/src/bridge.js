@@ -35,6 +35,10 @@
   }
 
   window.__petDispatch = (channel, data) => {
+    if (channel === 'pet:stop-voice') {
+      window.__petVoiceBus?.stopAll();
+      return;
+    }
     if (channel === 'pet:ghost') {
       document.body?.classList.toggle('is-ghost', Boolean(data));
       return;
@@ -176,6 +180,112 @@
     flushHitRegions();
   }
 
+  // Shared multi-pet voice bus: one active speaker, shuffle-bag cycling per (pet, state),
+  // urgent queue for done/error, and immediate preemption on direct user interaction.
+  const voicePools = new Map();
+  const petLastVoiceAt = new Map();
+  let busActiveAudio = null;
+  let busLastAt = 0;
+  const busQueue = [];
+
+  function nextFromPool(poolKey, urls) {
+    if (!Array.isArray(urls) || urls.length === 0) return null;
+    if (urls.length === 1) return urls[0];
+    let bag = voicePools.get(poolKey);
+    if (!bag || bag.queue.length === 0) {
+      const shuffled = urls.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      if (bag && bag.last && shuffled[0] === bag.last && shuffled.length > 1) {
+        [shuffled[0], shuffled[shuffled.length - 1]] = [shuffled[shuffled.length - 1], shuffled[0]];
+      }
+      bag = { queue: shuffled, last: bag?.last ?? null };
+      voicePools.set(poolKey, bag);
+    }
+    const next = bag.queue.shift();
+    bag.last = next;
+    return next;
+  }
+
+  function startBusAudio(item) {
+    if (!latestState?.sfxEnabled) return;
+    const url = nextFromPool(`${item.petKey}:${item.actionId}`, item.voices);
+    if (!url) return;
+    const now = performance.now();
+    busLastAt = now;
+    petLastVoiceAt.set(item.petKey, now);
+    try {
+      const audio = new Audio(url);
+      audio.volume = item.volume;
+      busActiveAudio = audio;
+      const finish = () => {
+        if (busActiveAudio === audio) {
+          busActiveAudio = null;
+          if (busQueue.length > 0 && latestState?.sfxEnabled) {
+            const nextItem = busQueue.shift();
+            startBusAudio(nextItem);
+          }
+        }
+      };
+      audio.addEventListener('ended', finish, { once: true });
+      audio.addEventListener('error', finish, { once: true });
+      audio.play().catch(finish);
+    } catch {}
+  }
+
+  window.__petVoiceBus = {
+    play({ petKey, actionId, voices, force = false, urgent = false, volume = 0.65 }) {
+      if (!latestState?.sfxEnabled || !Array.isArray(voices) || voices.length === 0) return;
+      const now = performance.now();
+      if (!force) {
+        const petPrev = petLastVoiceAt.get(petKey) || 0;
+        if (!urgent && (now - busLastAt < 2000 || now - petPrev < 4500)) return;
+        if (urgent && now - petPrev < 1200) return;
+      }
+      if (force) {
+        busQueue.length = 0;
+        if (busActiveAudio) {
+          try { busActiveAudio.pause(); } catch {}
+          busActiveAudio = null;
+        }
+        startBusAudio({ petKey, actionId, voices, volume });
+        return;
+      }
+      if (busActiveAudio) {
+        if (urgent && busQueue.length < 2 && !busQueue.some(q => q.petKey === petKey && q.actionId === actionId)) {
+          busQueue.push({ petKey, actionId, voices, volume });
+        }
+        return;
+      }
+      startBusAudio({ petKey, actionId, voices, volume });
+    },
+    stopPet(petKey) {
+      for (let i = busQueue.length - 1; i >= 0; i--) {
+        if (busQueue[i].petKey === petKey) busQueue.splice(i, 1);
+      }
+    },
+    stopAll() {
+      busQueue.length = 0;
+      if (busActiveAudio) {
+        try { busActiveAudio.pause(); } catch {}
+        busActiveAudio = null;
+      }
+    }
+  };
+
+  function playCompanionVoice(slot, conversationId, actionId, voices, force = false, urgent = false) {
+    window.__petVoiceBus.play({
+      petKey: `companion:${conversationId}`,
+      actionId: actionId || 'idle',
+      voices,
+      force,
+      urgent,
+      volume: 0.55
+    });
+  }
+
   function renderMultiPetAndRings(state) {
     if (!state || state.kind === 'quota' || state.kind === 'context') return;
     ensureEnhancements();
@@ -258,6 +368,7 @@
       if (!activeIds.has(id)) {
         slot.v0.pause();
         slot.v1.pause();
+        window.__petVoiceBus.stopPet(`companion:${id}`);
         slot.el.remove();
         companionSlots.delete(id);
       }
@@ -311,6 +422,7 @@
         el.addEventListener('click', () => {
           el.classList.add('is-bounce');
           setTimeout(() => el.classList.remove('is-bounce'), 220);
+          playCompanionVoice(slot, s.conversationId, slot.lastActionId, slot.lastVoices, true, true);
         });
         el.addEventListener('auxclick', ev => {
           if (ev.button === 1) {
@@ -329,9 +441,15 @@
         });
 
         rosterEl.appendChild(el);
-        slot = { el, stage, v0, v1, img, pill, ctxBadge, cProg, cVal, frontIdx: 0, currentMedia: null };
+        slot = { el, stage, v0, v1, img, pill, ctxBadge, cProg, cVal, frontIdx: 0, currentMedia: null, lastActionId: undefined, lastVoices: null };
         companionSlots.set(s.conversationId, slot);
       }
+      slot.lastVoices = s.action?.voices || null;
+      if (slot.lastActionId !== undefined && slot.lastActionId !== s.action?.id) {
+        const urgent = s.action?.id === 'done' || s.action?.id === 'error' || s.action?.id === 'low_quota';
+        playCompanionVoice(slot, s.conversationId, s.action?.id, slot.lastVoices, false, urgent);
+      }
+      slot.lastActionId = s.action?.id;
       const scale = Number.isFinite(s.visualScale) ? s.visualScale : 1;
       slot.stage.style.transform = scale !== 1 ? `scale(${scale})` : '';
       slot.stage.style.transformOrigin = 'center bottom';

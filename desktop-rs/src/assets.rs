@@ -60,6 +60,8 @@ pub struct ResolvedAction {
     pub idle_ambient: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub playback_rate: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub voices: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -104,6 +106,7 @@ pub struct CharacterPack {
     pub frames_dir: PathBuf,
     pub videos_dir: PathBuf,
     pub packs: HashMap<String, SkinPack>,
+    pub voices: HashMap<String, HashMap<String, Vec<String>>>,
     pub quote_books: HashMap<String, QuoteBook>,
     last_quotes: HashMap<String, String>,
     skin_routes: SkinRouteMap,
@@ -301,6 +304,55 @@ fn scan_skin_dir(dir: &Path, packs: &mut HashMap<String, SkinPack>) {
     }
 }
 
+fn load_voices(voices_dir: &Path) -> HashMap<String, HashMap<String, Vec<String>>> {
+    let mut result: HashMap<String, HashMap<String, Vec<String>>> = HashMap::new();
+    let Some(root) = read_json(&voices_dir.join("voices.json")) else {
+        return result;
+    };
+    let Some(pets) = root.get("pets").and_then(Value::as_object) else {
+        return result;
+    };
+    let mut inherits: Vec<(String, String)> = Vec::new();
+    for (pet_id, spec) in pets {
+        let Some(obj) = spec.as_object() else {
+            continue;
+        };
+        if let Some(target) = obj.get("$inherit").and_then(Value::as_str) {
+            inherits.push((pet_id.clone(), target.to_string()));
+            continue;
+        }
+        let mut action_map: HashMap<String, Vec<String>> = HashMap::new();
+        for (action_id, arr) in obj {
+            let Some(items) = arr.as_array() else {
+                continue;
+            };
+            let urls: Vec<String> = items
+                .iter()
+                .filter_map(Value::as_str)
+                .filter_map(|rel| {
+                    let clean = rel.trim_start_matches('/');
+                    let file_path = voices_dir.join(clean);
+                    if file_path.is_file() {
+                        Some(format!("{APP_ORIGIN}/assets/voices/{clean}"))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            if !urls.is_empty() {
+                action_map.insert(action_id.clone(), urls);
+            }
+        }
+        result.insert(pet_id.clone(), action_map);
+    }
+    for (pet_id, target) in inherits {
+        if let Some(base) = result.get(&target).cloned() {
+            result.insert(pet_id, base);
+        }
+    }
+    result
+}
+
 impl CharacterPack {
     pub fn load(paths: &RuntimePaths, skin_routes: SkinRouteMap) -> Result<Self, String> {
         let sidecar_dir = paths.repo_root.join("sidecars").join("gemini_chan");
@@ -346,6 +398,8 @@ impl CharacterPack {
             quote_books.insert(lang.to_string(), book);
         }
 
+        let voices = load_voices(&paths.repo_root.join("assets").join("voices"));
+
         Ok(Self {
             name: "Gemini-chan".to_string(),
             logo_path: paths.repo_root.join("assets").join("logo.png"),
@@ -353,6 +407,7 @@ impl CharacterPack {
             frames_dir: paths.repo_root.join("assets").join("states"),
             videos_dir: paths.repo_root.join("assets").join("videos"),
             packs,
+            voices,
             quote_books,
             last_quotes: HashMap::new(),
             skin_routes,
@@ -380,6 +435,20 @@ impl CharacterPack {
         self.packs
             .get(skin_id)
             .map_or(1.0, |p| p.visual_scale)
+    }
+
+    pub fn voices_for_action(&self, skin_id: &str, action_id: &str) -> Vec<String> {
+        let pet_map = self
+            .voices
+            .get(skin_id)
+            .or_else(|| self.voices.get("default"));
+        let Some(map) = pet_map else {
+            return Vec::new();
+        };
+        map.get(action_id)
+            .or_else(|| map.get("idle"))
+            .cloned()
+            .unwrap_or_default()
     }
 
     pub fn resolve_action_for_skin(&self, skin_id: &str, action_id: &str) -> ResolvedAction {
@@ -437,6 +506,7 @@ impl CharacterPack {
             one_shot: raw.one_shot,
             idle_ambient: raw.idle_ambient,
             playback_rate: raw.playback_rate,
+            voices: self.voices_for_action(skin_id, &raw.id),
         }
     }
 
@@ -545,6 +615,7 @@ impl CharacterPack {
                     one_shot: raw.one_shot,
                     idle_ambient: raw.idle_ambient,
                     playback_rate: raw.playback_rate,
+                    voices: self.voices_for_action(&active_skin_id, &raw.id),
                 }
             })
             .collect();

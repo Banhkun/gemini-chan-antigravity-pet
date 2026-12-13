@@ -1,0 +1,579 @@
+{
+  "schemaVersion": 1,
+  "pets": {
+    "default": {
+      "idle": [
+        "oyu/01_Greeting/OKVP1_Greeting_05_Konnichiwa.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_09_Hajimemashite.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_12_Kitekurete.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_13_Nanishite.wav"
+      ],
+      "thinking": [
+        "oyu/03_Reactions/OKVP1_Reactions_02_Eh.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_17_De.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_05_Korede.wav"
+      ],
+      "coding": [
+        "oyu/04_Commands/OKVP1_Commands_01_Ikou.wav",
+        "oyu/02_Positive/OKVP1_Positive_06_Zenryoku.wav"
+      ],
+      "reading": [
+        "oyu/06_Storytelling/OKVP1_Storytelling_06_Kiite.wav",
+        "oyu/02_Positive/OKVP1_Positive_13_Good.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_03_Hontoni.wav"
+      ],
+      "running": [
+        "oyu/04_Commands/OKVP1_Commands_09_Hurry.wav",
+        "oyu/04_Commands/OKVP1_Commands_10_Donotstop.wav",
+        "oyu/04_Commands/OKVP1_Commands_12_Go.wav",
+        "oyu/04_Commands/OKVP1_Commands_13_Start.wav",
+        "oyu/04_Commands/OKVP1_Commands_15_Mayotte.wav"
+      ],
+      "done": [
+        "oyu/02_Positive/OKVP1_Positive_05_Yatta.wav",
+        "oyu/02_Positive/OKVP1_Positive_07_Saikou.wav",
+        "oyu/02_Positive/OKVP1_Positive_09_Ganbatta.wav",
+        "oyu/02_Positive/OKVP1_Positive_16_Otsu.wav"
+      ],
+      "error": [
+        "oyu/03_Reactions/OKVP1_Reactions_01_Maji.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_06_Kowai.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_07_Shinderu.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_11_Doyukoto.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_14_Shinjirarenai.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_18_Soredemoboku.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_19_Damedakoitsu.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_21_Nandesou.wav",
+        "oyu/05_Memes/OKVP1_Memes_02_Souha1.wav",
+        "oyu/05_Memes/OKVP1_Memes_03_Souha2.wav"
+      ],
+      "low_quota": [
+        "oyu/03_Reactions/OKVP1_Reactions_09_Kanashii.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_15_Whybest.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_16_Daijoubu.wav",
+        "oyu/04_Commands/OKVP1_Commands_02_Stop.wav",
+        "oyu/04_Commands/OKVP1_Commands_03_Tomatte.wav"
+      ],
+      "petting": [
+        "oyu/01_Greeting/OKVP1_Greeting_10_Arigatou.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_04_Ureshii.wav",
+        "oyu/02_Positive/OKVP1_Positive_21_Happy.wav"
+      ],
+      "reset_hype": [
+        "oyu/04_Commands/OKVP1_Commands_08_Kirameki.wav",
+        "oyu/02_Positive/OKVP1_Positive_20_Watashiga.wav",
+        "oyu/05_Memes/OKVP1_Memes_05_Kami.wav",
+        "oyu/05_Memes/OKVP1_Memes_12_Gundam.wav"
+      ],
+      "searching": [
+        "oyu/06_Storytelling/OKVP1_Storytelling_09_Dokodaro.wav",
+        "oyu/04_Commands/OKVP1_Commands_19_Kocchi.wav"
+      ],
+      "sweat": [
+        "oyu/03_Reactions/OKVP1_Reactions_12_Ha.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_13_Otto.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_01_Saigomade.wav"
+      ],
+      "sleeping": [
+        "oyu/06_Storytelling/OKVP1_Storytelling_03_Yume.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_07_Konbanwa.wav"
+      ],
+      "coffee": [
+        "oyu/02_Positive/OKVP1_Positive_14_Ekanji.wav",
+        "oyu/02_Positive/OKVP1_Positive_15_Ene.wav"
+      ],
+      "proud": [
+        "oyu/02_Positive/OKVP1_Positive_04_Sugoi.wav",
+        "oyu/05_Memes/OKVP1_Memes_01_Kiitete.wav"
+      ],
+      "music": [
+        "oyu/04_Commands/OKVP1_Commands_06_Odoru.wav",
+        "oyu/02_Positive/OKVP1_Positive_08_Smile.wav"
+      ],
+      "waiting": [
+        "oyu/01_Greeting/OKVP1_Greeting_02_Omatase.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_07_Junbi.wav"
+      ],
+      "magic": [
+        "oyu/04_Commands/OKVP1_Commands_08_Kirameki.wav",
+        "oyu/02_Positive/OKVP1_Positive_22_Ei.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_08_Unmei.wav"
+      ],
+      "spin": [
+        "oyu/03_Reactions/OKVP1_Reactions_05_WaSugo.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_08_Kusa.wav"
+      ],
+      "wave": [
+        "oyu/01_Greeting/OKVP1_Greeting_01_Hai.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_03_Yokoso.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_08_Okaerinasai.wav"
+      ],
+      "wrench": [
+        "oyu/02_Positive/OKVP1_Positive_03_Ganbare.wav",
+        "oyu/02_Positive/OKVP1_Positive_12_Fight.wav",
+        "oyu/04_Commands/OKVP1_Commands_18_Akirame.wav"
+      ],
+      "notes": [
+        "oyu/02_Positive/OKVP1_Positive_01_Yareru.wav",
+        "oyu/02_Positive/OKVP1_Positive_18_Dekiru.wav"
+      ],
+      "brainstorm": [
+        "oyu/02_Positive/OKVP1_Positive_10_MiraiKara.wav",
+        "oyu/02_Positive/OKVP1_Positive_19_Hikarinosaki.wav"
+      ],
+      "dangling": [
+        "oyu/05_Memes/OKVP1_Memes_09_Nanoda.wav",
+        "oyu/05_Memes/OKVP1_Memes_11_Nanodesu.wav"
+      ],
+      "eat_tokens": [
+        "oyu/05_Memes/OKVP1_Memes_10_Unya.wav",
+        "oyu/02_Positive/OKVP1_Positive_21_Happy.wav"
+      ],
+      "edge_peek": [
+        "oyu/06_Storytelling/OKVP1_Storytelling_12_Mataaetane.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_01_Hai.wav"
+      ],
+      "holo_desk": [
+        "oyu/04_Commands/OKVP1_Commands_14_Hajimari.wav",
+        "oyu/02_Positive/OKVP1_Positive_11_Imakoso.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_11_Issyoni.wav"
+      ],
+      "holo_panels": [
+        "oyu/06_Storytelling/OKVP1_Storytelling_10_Konosekai.wav",
+        "oyu/04_Commands/OKVP1_Commands_04_Prepare.wav"
+      ],
+      "pout_turn": [
+        "oyu/03_Reactions/OKVP1_Reactions_20_Nande.wav",
+        "oyu/05_Memes/OKVP1_Memes_04_Makeoshimi.wav",
+        "oyu/05_Memes/OKVP1_Memes_07_Kansou.wav",
+        "oyu/05_Memes/OKVP1_Memes_08_Yamete.wav"
+      ],
+      "morning_stretch": [
+        "oyu/01_Greeting/OKVP1_Greeting_06_Ohayou.wav",
+        "oyu/01_Greeting/OKVP1_Greeting_11_Goodmorning.wav",
+        "oyu/04_Commands/OKVP1_Commands_17_Itte.wav"
+      ],
+      "noon_wrist_stretch": [
+        "oyu/02_Positive/OKVP1_Positive_23_Etenki.wav",
+        "oyu/02_Positive/OKVP1_Positive_02_IsshoGanbarou.wav"
+      ],
+      "evening_lamp": [
+        "oyu/01_Greeting/OKVP1_Greeting_07_Konbanwa.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_02_Hoshi.wav"
+      ],
+      "bedtime_blanket": [
+        "oyu/01_Greeting/OKVP1_Greeting_04_MataAsobou.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_03_Yume.wav"
+      ],
+      "planet_flick": [
+        "oyu/06_Storytelling/OKVP1_Storytelling_04_Bouken.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_05_WaSugo.wav"
+      ],
+      "pet_nuzzle": [
+        "oyu/01_Greeting/OKVP1_Greeting_10_Arigatou.wav",
+        "oyu/03_Reactions/OKVP1_Reactions_04_Ureshii.wav"
+      ],
+      "head_tilt_wait": [
+        "oyu/03_Reactions/OKVP1_Reactions_02_Eh.wav",
+        "oyu/06_Storytelling/OKVP1_Storytelling_07_Junbi.wav"
+      ],
+      "quota_half": [
+        "oyu/02_Positive/OKVP1_Positive_17_Shinjiteru.wav",
+        "oyu/04_Commands/OKVP1_Commands_16_Makenai.wav"
+      ]
+    },
+    "pajamas": {
+      "$inherit": "default"
+    },
+    "llmpet-claude-ojou": {
+      "idle": [
+        "nyasuke/nyasukeVoice_vol01_konnichiwa.wav",
+        "nyasuke/nyasukeVoice_vol01_koncha.wav",
+        "nyasuke/nyasukeVoice_vol01_konchiwa.wav"
+      ],
+      "thinking": [
+        "nyasuke/nyasukeVoice_vol01_ja.wav",
+        "nyasuke/nyasukeVoice_vol01_jano.wav",
+        "nyasuke/nyasukeVoice_vol01_yaya.wav"
+      ],
+      "coding": [
+        "nyasuke/nyasukeVoice_vol01_osu.wav",
+        "nyasuke/nyasukeVoice_vol01_osuosu.wav"
+      ],
+      "reading": [
+        "nyasuke/nyasukeVoice_vol01_domo.wav",
+        "nyasuke/nyasukeVoice_vol01_doumoA.wav"
+      ],
+      "running": [
+        "nyasuke/nyasukeVoice_vol01_uisu.wav",
+        "nyasuke/nyasukeVoice_vol01_oisu.wav"
+      ],
+      "done": [
+        "nyasuke/nyasukeVoice_vol01_arigatoA.wav",
+        "nyasuke/nyasukeVoice_vol01_arigatoB.wav",
+        "nyasuke/nyasukeVoice_vol01_thankyou.wav"
+      ],
+      "error": [
+        "nyasuke/nyasukeVoice_vol01_jane.wav",
+        "nyasuke/nyasukeVoice_vol01_saradaba.wav"
+      ],
+      "low_quota": [
+        "nyasuke/nyasukeVoice_vol01_baibi.wav",
+        "nyasuke/nyasukeVoice_vol01_sayonara.wav"
+      ],
+      "petting": [
+        "nyasuke/nyasukeVoice_vol01_arigatayaA.wav",
+        "nyasuke/nyasukeVoice_vol01_thankyoudesu.wav"
+      ],
+      "reset_hype": [
+        "nyasuke/nyasukeVoice_vol01_yahoi.wav",
+        "nyasuke/nyasukeVoice_vol01_yaho.wav"
+      ],
+      "searching": [
+        "nyasuke/nyasukeVoice_vol01_oisu.wav",
+        "nyasuke/nyasukeVoice_vol01_ya.wav"
+      ],
+      "sweat": [
+        "nyasuke/nyasukeVoice_vol01_yaya.wav",
+        "nyasuke/nyasukeVoice_vol01_doumoB.wav"
+      ],
+      "sleeping": [
+        "nyasuke/nyasukeVoice_vol01_oyasumi.wav",
+        "nyasuke/nyasukeVoice_vol01_oyasu.wav"
+      ],
+      "coffee": [
+        "nyasuke/nyasukeVoice_vol01_doumodoumo.wav",
+        "nyasuke/nyasukeVoice_vol01_domodomo.wav"
+      ],
+      "proud": [
+        "nyasuke/nyasukeVoice_vol01_azasuA.wav",
+        "nyasuke/nyasukeVoice_vol01_azasuB.wav"
+      ],
+      "music": [
+        "nyasuke/nyasukeVoice_vol01_yahoi.wav",
+        "nyasuke/nyasukeVoice_vol01_yaho.wav"
+      ],
+      "waiting": [
+        "nyasuke/nyasukeVoice_vol01_koncha.wav",
+        "nyasuke/nyasukeVoice_vol01_domo.wav"
+      ],
+      "magic": [
+        "nyasuke/nyasukeVoice_vol01_arigatayaB.wav",
+        "nyasuke/nyasukeVoice_vol01_yahoi.wav"
+      ],
+      "spin": [
+        "nyasuke/nyasukeVoice_vol01_yaho.wav",
+        "nyasuke/nyasukeVoice_vol01_ya.wav"
+      ],
+      "wave": [
+        "nyasuke/nyasukeVoice_vol01_ya.wav",
+        "nyasuke/nyasukeVoice_vol01_konnichiwa.wav"
+      ],
+      "wrench": [
+        "nyasuke/nyasukeVoice_vol01_osuosu.wav",
+        "nyasuke/nyasukeVoice_vol01_osu.wav"
+      ],
+      "notes": [
+        "nyasuke/nyasukeVoice_vol01_azasuA.wav",
+        "nyasuke/nyasukeVoice_vol01_doumoB.wav"
+      ],
+      "brainstorm": [
+        "nyasuke/nyasukeVoice_vol01_uisu.wav",
+        "nyasuke/nyasukeVoice_vol01_jano.wav"
+      ],
+      "dangling": [
+        "nyasuke/nyasukeVoice_vol01_yaya.wav",
+        "nyasuke/nyasukeVoice_vol01_baibi.wav"
+      ],
+      "eat_tokens": [
+        "nyasuke/nyasukeVoice_vol01_oyasai.wav",
+        "nyasuke/nyasukeVoice_vol01_arigatayaB.wav"
+      ],
+      "edge_peek": [
+        "nyasuke/nyasukeVoice_vol01_yaho.wav",
+        "nyasuke/nyasukeVoice_vol01_konchiwa.wav"
+      ],
+      "holo_desk": [
+        "nyasuke/nyasukeVoice_vol01_thankyoudesu.wav",
+        "nyasuke/nyasukeVoice_vol01_doumoA.wav"
+      ],
+      "holo_panels": [
+        "nyasuke/nyasukeVoice_vol01_domodomo.wav",
+        "nyasuke/nyasukeVoice_vol01_azasuB.wav"
+      ],
+      "pout_turn": [
+        "nyasuke/nyasukeVoice_vol01_jane.wav",
+        "nyasuke/nyasukeVoice_vol01_saradaba.wav"
+      ],
+      "morning_stretch": [
+        "nyasuke/nyasukeVoice_vol01_ohayo.wav",
+        "nyasuke/nyasukeVoice_vol01_ohasu.wav",
+        "nyasuke/nyasukeVoice_vol01_oha.wav"
+      ],
+      "noon_wrist_stretch": [
+        "nyasuke/nyasukeVoice_vol01_oha.wav",
+        "nyasuke/nyasukeVoice_vol01_azasuB.wav"
+      ],
+      "evening_lamp": [
+        "nyasuke/nyasukeVoice_vol01_konbanwa.wav",
+        "nyasuke/nyasukeVoice_vol01_banwa.wav",
+        "nyasuke/nyasukeVoice_vol01_obandesu.wav"
+      ],
+      "bedtime_blanket": [
+        "nyasuke/nyasukeVoice_vol01_oyasumi.wav",
+        "nyasuke/nyasukeVoice_vol01_oyasu.wav"
+      ],
+      "planet_flick": [
+        "nyasuke/nyasukeVoice_vol01_yahoi.wav",
+        "nyasuke/nyasukeVoice_vol01_ya.wav"
+      ],
+      "pet_nuzzle": [
+        "nyasuke/nyasukeVoice_vol01_arigatoB.wav",
+        "nyasuke/nyasukeVoice_vol01_arigatayaA.wav"
+      ],
+      "head_tilt_wait": [
+        "nyasuke/nyasukeVoice_vol01_jano.wav",
+        "nyasuke/nyasukeVoice_vol01_ja.wav"
+      ],
+      "quota_half": [
+        "nyasuke/nyasukeVoice_vol01_obandesu.wav",
+        "nyasuke/nyasukeVoice_vol01_doumodoumo.wav"
+      ]
+    },
+    "big-blue-fish": {
+      "idle": [
+        "Japanese_Voice_Pack_Vol1/mp3/gr_02_konnichiwa.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_04_hajimemashite.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_05_hisashiburi.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_12_genki.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_13_ohisashi.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_15_deai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_21_yoroshiku_tanomu.mp3"
+      ],
+      "thinking": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_07_naruhodo.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_08_tashika.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_09_wakaranai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_10_kangaeru.mp3"
+      ],
+      "coding": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_01_ikuze.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_02_kakugo.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_22_yaru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_01_otetsudai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_23_honki.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_22_hajimeyou.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_01_start.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_06_quest_start.mp3"
+      ],
+      "reading": [
+        "Japanese_Voice_Pack_Vol1/mp3/sy_03_load.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_22_download.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_24_tutorial.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_19_himitsu.mp3"
+      ],
+      "running": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_03_kurae.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_04_kougeki.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_05_tatakae.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_14_susume.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_24_hayai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_15_isogou.mp3"
+      ],
+      "done": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_20_katsu.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_25_dekita.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_01_victory.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_03_gameclear.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_11_perfect.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_12_goodjob.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_18_seikou.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_07_quest_clear.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_09_success.mp3"
+      ],
+      "error": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_10_itai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_21_makeru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_03_gomen.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_04_naitai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_18_kuyashii.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_22_moushiwake.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_02_defeat.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_04_gameover.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_17_zannen.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_19_shippai2.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_08_miss.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_10_fail.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_19_error.mp3"
+      ],
+      "low_quota": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_07_nigeru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_08_kowai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_15_sagare.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_19_tasukete.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_03_kanashii.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_10_shinpai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_13_tryagain.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_14_timeup.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_18_warning.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_21_disconnect.mp3"
+      ],
+      "petting": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_02_arigatou.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_01_ureshii.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_08_hazukashii.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_09_tereru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_15_suki.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_21_kansha.mp3"
+      ],
+      "reset_hype": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_12_hissatsu.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_18_kaifuku.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_13_wakuwaku.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_25_nekketsu.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_05_newrecord.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_06_rankup.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_15_bonus.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_16_jackpot.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_04_levelup.mp3"
+      ],
+      "searching": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_16_tekida.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_17_keikai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_17_kocchi.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_24_dare.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_10_mission.mp3"
+      ],
+      "sweat": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_06_mamoru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_09_tsuyoi.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_11_mada.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_23_sukidara.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/bt_25_saigo.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_13_tsukareta.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_18_kiwotukete.mp3"
+      ],
+      "sleeping": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_12_nemui.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_14_yasumou.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_17_oyasumi.mp3"
+      ],
+      "coffee": [
+        "Japanese_Voice_Pack_Vol1/mp3/em_11_anshin.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_16_pause.mp3"
+      ],
+      "proud": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_05_sugoi.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_19_hokori.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_09_rare.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_20_hoshi3.mp3"
+      ],
+      "music": [
+        "Japanese_Voice_Pack_Vol1/mp3/em_02_tanoshii.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_12_dokidoki.mp3"
+      ],
+      "waiting": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_16_matte.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_11_mataseta.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_25_continue.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_17_resume.mp3"
+      ],
+      "magic": [
+        "Japanese_Voice_Pack_Vol1/mp3/rs_07_reward.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_08_treasure.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_05_get.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_22_moushiwake.mp3"
+      ],
+      "spin": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_06_bikkuri.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_07_odorku.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_17_odoroki2.mp3"
+      ],
+      "wave": [
+        "Japanese_Voice_Pack_Vol1/mp3/gr_06_tadaima.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_07_okaeri.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_08_itterasshai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_09_itteきます.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_10_yokoso.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_14_mukae.mp3"
+      ],
+      "wrench": [
+        "Japanese_Voice_Pack_Vol1/mp3/sy_23_update.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_25_settings.mp3"
+      ],
+      "notes": [
+        "Japanese_Voice_Pack_Vol1/mp3/sy_02_save.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_11_select.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_12_kettei.mp3"
+      ],
+      "brainstorm": [
+        "Japanese_Voice_Pack_Vol1/mp3/bt_13_renkei.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_22_issho.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_23_nakama.mp3"
+      ],
+      "dangling": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_21_hitori.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_14_tsumaranai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_24_samishii.mp3"
+      ],
+      "eat_tokens": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_11_onaka.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_21_keikenchi.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_22_okane.mp3"
+      ],
+      "edge_peek": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_24_joudan.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_23_tsuini.mp3"
+      ],
+      "holo_desk": [
+        "Japanese_Voice_Pack_Vol1/mp3/sy_15_next.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_20_connect.mp3"
+      ],
+      "holo_panels": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_20_shinjiru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_25_mochiron.mp3"
+      ],
+      "pout_turn": [
+        "Japanese_Voice_Pack_Vol1/mp3/em_05_okoru.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_06_yurusu.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_16_kirai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_20_akireta.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_13_cancel.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_14_back.mp3"
+      ],
+      "morning_stretch": [
+        "Japanese_Voice_Pack_Vol1/mp3/gr_01_ohayou.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_16_aisatsu_morning2.mp3"
+      ],
+      "noon_wrist_stretch": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_04_daijoubu.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_22_moushiwake.mp3"
+      ],
+      "evening_lamp": [
+        "Japanese_Voice_Pack_Vol1/mp3/gr_03_konbanwa.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_19_mata_ne.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/rs_24_ending.mp3"
+      ],
+      "bedtime_blanket": [
+        "Japanese_Voice_Pack_Vol1/mp3/gr_18_mata_ashita.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/gr_20_sayounara.mp3"
+      ],
+      "planet_flick": [
+        "Japanese_Voice_Pack_Vol1/mp3/em_22_moushiwake.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_23_koishii.mp3"
+      ],
+      "pet_nuzzle": [
+        "Japanese_Voice_Pack_Vol1/mp3/em_01_ureshii.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/em_21_kansha.mp3"
+      ],
+      "head_tilt_wait": [
+        "Japanese_Voice_Pack_Vol1/mp3/dy_09_wakaranai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/dy_16_matte.mp3"
+      ],
+      "quota_half": [
+        "Japanese_Voice_Pack_Vol1/mp3/em_10_shinpai.mp3",
+        "Japanese_Voice_Pack_Vol1/mp3/sy_18_warning.mp3"
+      ]
+    }
+  }
+}

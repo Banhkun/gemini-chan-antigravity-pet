@@ -90,6 +90,39 @@ const hitShapes = new Map([
 ]);
 const popover = bindRingPopover(rings, renderReport, () => true);
 const sound = createSoundPlayer(window.AudioContext, () => Boolean(state?.sfxEnabled));
+let activeVoice = null;
+let lastVoiceAt = 0;
+const priorityVoiceActions = new Set(['done', 'error', 'low_quota', 'reset_hype', 'petting', 'pet_nuzzle', 'pout_turn']);
+function playVoice(action, force = false) {
+  if (!state?.sfxEnabled || !Array.isArray(action?.voices) || action.voices.length === 0) return;
+  const urgent = priorityVoiceActions.has(action.id);
+  if (window.__petVoiceBus) {
+    window.__petVoiceBus.play({
+      petKey: `main:${state.activeSkinId || 'default'}`,
+      actionId: action.id,
+      voices: action.voices,
+      force,
+      urgent,
+      volume: 0.7
+    });
+    return;
+  }
+  const now = performance.now();
+  if (!force && !urgent && now - lastVoiceAt < 4000) return;
+  lastVoiceAt = now;
+  if (activeVoice) {
+    try { activeVoice.pause(); } catch {}
+    activeVoice = null;
+  }
+  const url = action.voices[Math.floor(Math.random() * action.voices.length)];
+  try {
+    const audio = new Audio(url);
+    audio.volume = 0.7;
+    activeVoice = audio;
+    audio.addEventListener('ended', () => { if (activeVoice === audio) activeVoice = null; }, { once: true });
+    audio.play().catch(() => {});
+  } catch {}
+}
 const label = (key, values) => t(state?.language, key, values);
 let press;
 let dragFrame;
@@ -573,9 +606,15 @@ function render(next) {
   const selectionChanged = previous?.actionSelectionRevision !== next.actionSelectionRevision;
   const patted = previous && previous.patCount !== next.patCount;
   if (next.showPet && (actionChanged || visibilityChanged || refreshSkin || selectionChanged)) {
+    const skinSwitched = refreshSkin;
     video.load(next.action, next.playbackToken, refreshSkin,
       selectionChanged || next.immediateAction || document.hidden || motion.matches);
     refreshSkin = false;
+    if (previous && (actionChanged || selectionChanged || skinSwitched)) {
+      playVoice(next.action, Boolean(patted || selectionChanged || next.immediateAction));
+    }
+  } else if (previous && patted && next.showPet) {
+    playVoice(next.action, true);
   }
   if (visibilityChanged || motionChanged || next.overlayRestored) syncAnimation();
   if (patted && next.showPet) {

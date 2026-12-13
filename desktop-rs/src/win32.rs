@@ -17,6 +17,9 @@ use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
 };
 use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows::Win32::System::StationsAndDesktops::{
+    CloseDesktop, GetUserObjectInformationW, OpenInputDesktop, DESKTOP_ACCESS_FLAGS, UOI_NAME,
+};
 use windows::Win32::System::Threading::{
     CreateMutexW, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION,
@@ -294,6 +297,31 @@ fn is_antigravity_pid(pid: u32) -> bool {
 
 /// Returns true when the foreground window is a fullscreen app/game/video
 /// covering its entire monitor (excluding Windows Desktop / Taskbar and our own process).
+pub fn is_workstation_locked() -> bool {
+    unsafe {
+        let Ok(desk) = OpenInputDesktop(Default::default(), false, DESKTOP_ACCESS_FLAGS(0x0001))
+        else {
+            return true;
+        };
+        let mut buf = [0u16; 64];
+        let mut needed: u32 = 0;
+        let ok = GetUserObjectInformationW(
+            HANDLE(desk.0),
+            UOI_NAME,
+            Some(buf.as_mut_ptr() as *mut _),
+            (buf.len() * 2) as u32,
+            Some(&mut needed),
+        );
+        let _ = CloseDesktop(desk);
+        if ok.is_err() {
+            return true;
+        }
+        let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        let name = String::from_utf16_lossy(&buf[..len]);
+        !name.eq_ignore_ascii_case("Default")
+    }
+}
+
 pub fn is_fullscreen_foreground() -> bool {
     unsafe {
         let hwnd = GetForegroundWindow();

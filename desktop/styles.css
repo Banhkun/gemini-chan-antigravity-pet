@@ -179,6 +179,7 @@ html:is([lang="zh"], [lang="zh-TW"], [lang="ja"]) #quote.bubble { font-size: 18p
   cursor: grab;
 }
 #character:active { cursor: grabbing; }
+#character:focus, #character:focus-visible { outline: none; }
 #character img { -webkit-user-drag: none; }
 .rings {
   grid-area: sidebar;

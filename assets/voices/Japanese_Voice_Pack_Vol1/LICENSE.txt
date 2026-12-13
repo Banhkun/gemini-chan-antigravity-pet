@@ -1,0 +1,22 @@
+Japanese Voice Pack Vol.1 — Heroine
+LICENSE
+
+All voice lines in this pack are AI-generated speech (Irodori-TTS).
+
+PERMITTED
+- Commercial and non-commercial use in games, videos, streams, and other works.
+- Use in an unlimited number of your own projects after purchase.
+- No credit / attribution is required.
+- Editing the audio (trimming, pitch/tempo adjustment, format conversion)
+  for use within your own projects.
+
+PROHIBITED
+- Redistribution, resale, or sharing of the audio files themselves,
+  whether standalone or as part of another asset pack / collection.
+- Uploading the files to stock libraries or asset stores.
+- Using the audio as training data for voice-cloning, TTS, or any
+  machine-learning model.
+- Claiming the voice is a recording of a real human voice actor.
+
+The seller retains all rights to the audio files not expressly granted above.
+This license is granted per purchaser and is non-transferable.
