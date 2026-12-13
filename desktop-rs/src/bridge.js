@@ -177,7 +177,8 @@
         overflow: hidden;
         pointer-events: none;
       }
-      .companion-stage video {
+      .companion-stage video,
+      .companion-stage img {
         position: absolute;
         inset: 0;
         width: 100%;
@@ -186,7 +187,8 @@
         opacity: 0;
         transition: opacity 0.14s ease;
       }
-      .companion-stage video.current {
+      .companion-stage video.current,
+      .companion-stage img.current {
         opacity: 1;
       }
       .companion-pill {
@@ -243,22 +245,36 @@
     }
   }
 
-  function updateCompanionVideo(slot, videoUrl) {
-    if (!videoUrl || slot.currentVideo === videoUrl) return;
-    slot.currentVideo = videoUrl;
-    const nextIdx = slot.frontIdx === 0 ? 1 : 0;
-    const nextVid = nextIdx === 0 ? slot.v0 : slot.v1;
-    const prevVid = nextIdx === 0 ? slot.v1 : slot.v0;
-    nextVid.loop = true;
-    nextVid.muted = true;
-    nextVid.playsInline = true;
-    nextVid.onloadeddata = () => {
-      nextVid.classList.add('current');
-      prevVid.classList.remove('current');
-      slot.frontIdx = nextIdx;
-      void nextVid.play().catch(() => {});
-    };
-    nextVid.src = videoUrl;
+  function updateCompanionMedia(slot, action) {
+    const videoUrl = action?.video;
+    const frameUrl = !videoUrl && Array.isArray(action?.frames) ? action.frames[0] : null;
+    const targetKey = videoUrl || frameUrl || '';
+    if (!targetKey || slot.currentMedia === targetKey) return;
+    slot.currentMedia = targetKey;
+
+    if (videoUrl) {
+      slot.img.classList.remove('current');
+      const nextIdx = slot.frontIdx === 0 ? 1 : 0;
+      const nextVid = nextIdx === 0 ? slot.v0 : slot.v1;
+      const prevVid = nextIdx === 0 ? slot.v1 : slot.v0;
+      nextVid.loop = true;
+      nextVid.muted = true;
+      nextVid.playsInline = true;
+      nextVid.onloadeddata = () => {
+        nextVid.classList.add('current');
+        prevVid.classList.remove('current');
+        slot.frontIdx = nextIdx;
+        void nextVid.play().catch(() => {});
+      };
+      nextVid.src = videoUrl;
+    } else if (frameUrl) {
+      slot.v0.classList.remove('current');
+      slot.v1.classList.remove('current');
+      slot.v0.pause();
+      slot.v1.pause();
+      slot.img.onload = () => slot.img.classList.add('current');
+      slot.img.src = frameUrl;
+    }
   }
 
   function measureExtraRegions() {
@@ -306,10 +322,12 @@
         stage.className = 'companion-stage';
         const v0 = document.createElement('video');
         const v1 = document.createElement('video');
+        const img = document.createElement('img');
+        img.alt = '';
         v0.muted = v1.muted = true;
         v0.playsInline = v1.playsInline = true;
         v0.loop = v1.loop = true;
-        stage.append(v0, v1);
+        stage.append(v0, v1, img);
 
         const pill = document.createElement('span');
         pill.className = 'companion-pill';
@@ -329,14 +347,15 @@
         });
 
         rosterEl.appendChild(el);
-        slot = { el, v0, v1, txt, frontIdx: 0, currentVideo: null };
+        slot = { el, v0, v1, img, txt, frontIdx: 0, currentMedia: null };
         companionSlots.set(s.conversationId, slot);
       }
+      slot.el.title = `${s.petName || 'Pet'} · ${s.state} (${s.label}) · Double-click to jump to session`;
       slot.el.dataset.busy = String(Boolean(s.isBusy));
       slot.el.dataset.error = String(Boolean(s.isError));
       slot.el.dataset.focused = String(Boolean(s.isFocused));
       slot.txt.textContent = `${s.state} · ${s.label}`;
-      updateCompanionVideo(slot, s.action?.video);
+      updateCompanionMedia(slot, s.action);
     }
 
     if (companions.length !== lastSessionCount) {

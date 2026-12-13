@@ -206,7 +206,12 @@ fn scan_skin_dir(dir: &Path, packs: &mut HashMap<String, SkinPack>) {
                 let p = item.path();
                 if p.is_file() {
                     if let Some(name) = item.file_name().to_str() {
-                        if name.ends_with(".webm") || name.ends_with(".png") {
+                        let lower = name.to_ascii_lowercase();
+                        if lower.ends_with(".webm")
+                            || lower.ends_with(".png")
+                            || lower.ends_with(".webp")
+                            || lower.ends_with(".gif")
+                        {
                             files.insert(name.to_string(), p);
                         }
                     }
@@ -345,6 +350,81 @@ impl CharacterPack {
             last_quotes: HashMap::new(),
             skin_routes,
         })
+    }
+
+    pub fn pool_skin_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self.packs.keys().cloned().collect();
+        ids.sort();
+        ids.insert(0, "default".to_string());
+        ids
+    }
+
+    pub fn skin_display_name(&self, skin_id: &str) -> String {
+        if skin_id == "default" {
+            return self.name.clone();
+        }
+        self.packs
+            .get(skin_id)
+            .map(|p| p.name.clone())
+            .unwrap_or_else(|| self.name.clone())
+    }
+
+    pub fn resolve_action_for_skin(&self, skin_id: &str, action_id: &str) -> ResolvedAction {
+        let raw = self
+            .catalog
+            .iter()
+            .find(|a| a.id == action_id)
+            .or_else(|| self.catalog.iter().find(|a| a.id == "idle"))
+            .unwrap_or(&self.catalog[0]);
+        let skin = self.packs.get(skin_id);
+        let ov = skin.and_then(|s| s.overrides.get(&raw.id));
+        let fallback_frame = format!("{APP_ORIGIN}/assets/states/idle_01.png");
+
+        let mut frames: Vec<String> = if let (Some(s), Some(ov_frames)) =
+            (skin, ov.and_then(|o| o.frames.as_ref()))
+        {
+            ov_frames
+                .iter()
+                .map(|f| format!("{APP_ORIGIN}/gemini-skin/{}/{f}", s.id))
+                .collect()
+        } else {
+            raw.frames
+                .iter()
+                .filter(|f| self.frames_dir.join(f).is_file())
+                .map(|f| format!("{APP_ORIGIN}/assets/states/{f}"))
+                .collect()
+        };
+        if frames.is_empty() {
+            frames.push(fallback_frame);
+        }
+
+        let default_vid = raw
+            .video
+            .clone()
+            .unwrap_or_else(|| format!("{}.webm", raw.id));
+        let video = if let (Some(s), Some(ov_vid)) = (skin, ov.and_then(|o| o.video.as_ref())) {
+            Some(format!("{APP_ORIGIN}/gemini-skin/{}/{ov_vid}", s.id))
+        } else if ov.and_then(|o| o.frames.as_ref()).is_some() {
+            None
+        } else if self.videos_dir.join(&default_vid).is_file() {
+            Some(format!("{APP_ORIGIN}/assets/videos/{default_vid}"))
+        } else {
+            None
+        };
+
+        ResolvedAction {
+            id: raw.id.clone(),
+            label: raw.label.clone(),
+            group: raw.group.clone(),
+            icon: raw.icon.clone(),
+            frame_ms: raw.frame_ms,
+            frames,
+            video,
+            bubble_style: raw.bubble_style.clone(),
+            one_shot: raw.one_shot,
+            idle_ambient: raw.idle_ambient,
+            playback_rate: raw.playback_rate,
+        }
     }
 
     pub fn action_ids(&self) -> HashSet<String> {

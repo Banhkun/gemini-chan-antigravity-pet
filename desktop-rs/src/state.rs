@@ -71,6 +71,7 @@ fn work_pool(phase: &str) -> &'static [&'static str] {
 pub struct SessionPetSlot {
     pub conversation_id: String,
     pub label: String,
+    pub pet_name: String,
     pub state: String,
     pub action: ResolvedAction,
     pub is_busy: bool,
@@ -1832,22 +1833,33 @@ impl PetEngine {
             None
         };
 
+        let pool_skins: Vec<String> = self
+            .character
+            .pool_skin_ids()
+            .into_iter()
+            .filter(|id| id != &self.assets.active_skin_id)
+            .collect();
+        let all_skins = if pool_skins.is_empty() {
+            vec![self.assets.active_skin_id.clone()]
+        } else {
+            pool_skins
+        };
+
         let session_slots: Vec<SessionPetSlot> = snap
             .session_entries
             .iter()
             .map(|(cid, st, is_busy, is_error, is_focused)| {
-                let act = self
-                    .assets
-                    .actions
-                    .iter()
-                    .find(|a| a.id == *st)
-                    .or_else(|| self.assets.actions.iter().find(|a| a.id == "idle"))
-                    .unwrap_or(&self.assets.actions[0])
-                    .clone();
+                let hash = cid
+                    .bytes()
+                    .fold(2166136261u64, |acc, b| (acc ^ u64::from(b)).wrapping_mul(16777619));
+                let skin_id = &all_skins[(hash as usize) % all_skins.len()];
+                let act = self.character.resolve_action_for_skin(skin_id, st);
+                let pet_name = self.character.skin_display_name(skin_id);
                 let short_label = cid.chars().take(8).collect::<String>();
                 SessionPetSlot {
                     conversation_id: cid.clone(),
                     label: short_label,
+                    pet_name,
                     state: st.clone(),
                     action: act,
                     is_busy: *is_busy,
